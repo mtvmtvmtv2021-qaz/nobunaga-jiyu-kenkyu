@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<!-- sugoroku.html：信長クイズ桃鉄風すごろく -->
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>信長クイズ桃鉄 — 天下布武の旅</title>
+
+  <link rel="stylesheet" href="assets/game-screen-lightbox.css">
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: linear-gradient(180deg, #87ceeb 0%, #5cb8e8 40%, #4aa8d8 100%);
+      color: #2a2010;
+      font-family: "Hiragino Maru Gothic ProN", "Yu Gothic UI", "Hiragino Sans", sans-serif;
+      line-height: 1.65;
+      min-height: 100vh;
+    }
+
+    #scrollBar {
+      position: fixed; top: 0; left: 0; height: 5px; width: 0%;
+      background: linear-gradient(90deg, #e74c3c, #f1c40f, #2ecc71);
+      z-index: 1000;
+    }
+
+    .container { max-width: 960px; margin: 0 auto; padding: 16px; }
+
+    .back-link {
+      display: inline-block; margin-bottom: 12px;
+      background: #fff; color: #c0392b; text-decoration: none;
+      padding: 8px 16px; border-radius: 20px;
+      border: 3px solid #e74c3c; font-weight: bold; font-size: 0.85rem;
+    }
+
+    header {
+      text-align: center; padding: 20px 12px; margin-bottom: 16px;
+      background: linear-gradient(180deg, #fff 0%, #ffeaa7 100%);
+      border: 4px solid #e74c3c; border-radius: 16px;
+      box-shadow: 0 6px 0 #c0392b;
+    }
+
+    h1 {
+      font-size: clamp(1.3rem, 4vw, 1.9rem);
+      color: #c0392b;
+      text-shadow: 2px 2px 0 #fff, 3px 3px 0 rgba(0,0,0,0.1);
+      letter-spacing: 0.05em;
+    }
+
+    .subtitle { color: #7f5a28; font-size: 0.88rem; margin-top: 4px; font-weight: bold; }
+
+    .intro {
+      background: #fff; border: 3px solid #3498db;
+      border-radius: 12px; padding: 14px 18px; margin-bottom: 16px;
+      font-size: 0.9rem; box-shadow: 0 4px 0 #2980b9;
+    }
+
+    .intro strong { color: #c0392b; }
+
+    /* ===== 桃鉄風コントロールパネル ===== */
+    .control-panel {
+      display: flex; flex-wrap: wrap; gap: 12px;
+      align-items: center; justify-content: center;
+      margin-bottom: 16px; padding: 14px;
+      background: #fff; border: 4px solid #2ecc71;
+      border-radius: 16px; box-shadow: 0 5px 0 #27ae60;
+    }
+
+    .status { text-align: center; min-width: 90px; }
+    .status-label { font-size: 0.7rem; color: #7f8c8d; font-weight: bold; }
+    .status-value { font-size: 1.25rem; color: #c0392b; font-weight: bold; }
+
+    .dice-wrap { text-align: center; }
+
+    .dice {
+      width: 56px; height: 56px;
+      background: #fff; color: #e74c3c;
+      border: 4px solid #e74c3c; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.8rem; font-weight: bold; margin: 0 auto 6px;
+      box-shadow: inset 0 -4px 0 rgba(0,0,0,0.08);
+    }
+
+    .dice.rolling { animation: diceRoll 0.45s ease; }
+    @keyframes diceRoll {
+      50% { transform: rotate(360deg) scale(1.15); }
+    }
+
+    .btn-roll {
+      background: linear-gradient(180deg, #ff6b6b, #e74c3c);
+      color: #fff; border: none; border-bottom: 4px solid #c0392b;
+      padding: 12px 22px; font-size: 0.95rem; font-weight: bold;
+      font-family: inherit; border-radius: 24px; cursor: pointer;
+    }
+
+    .btn-roll:active:not(:disabled) { transform: translateY(2px); border-bottom-width: 2px; }
+    .btn-roll:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .message-box {
+      flex: 1; min-width: 160px; text-align: center;
+      font-size: 0.85rem; font-weight: bold; color: #2c3e50;
+      background: #fef9e7; border-radius: 10px; padding: 8px;
+      border: 2px dashed #f39c12;
+    }
+
+    /* ===== 桃鉄風ボード ===== */
+    .board-frame {
+      background: linear-gradient(180deg, #58d68d, #27ae60);
+      border: 6px solid #1e8449;
+      border-radius: 20px; padding: 12px;
+      box-shadow: 0 8px 0 #145a32, 0 12px 24px rgba(0,0,0,0.25);
+      margin-bottom: 24px;
+    }
+
+    .board-title {
+      text-align: center; color: #fff;
+      font-size: 1rem; font-weight: bold;
+      text-shadow: 1px 1px 0 #145a32;
+      margin-bottom: 10px; letter-spacing: 0.15em;
+    }
+
+    .board-inner {
+      background: linear-gradient(180deg, #a8e6cf 0%, #7ecdb8 50%, #5dade2 100%);
+      border: 4px solid #fff;
+      border-radius: 14px; padding: 10px;
+      position: relative; overflow: hidden;
+    }
+
+    .board-inner::before {
+      content: "🚃 信長クイズ桃鉄 🍑";
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: clamp(1rem, 3vw, 1.4rem);
+      font-weight: bold; color: rgba(255,255,255,0.35);
+      white-space: nowrap; pointer-events: none;
+    }
+
+    .board-grid {
+      position: relative; z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      grid-template-rows: repeat(7, minmax(54px, 1fr));
+      gap: 5px;
+      max-width: 720px; margin: 0 auto;
+    }
+
+    .sea-tile {
+      background: rgba(255,255,255,0.15);
+      border-radius: 8px;
+      min-height: 54px;
+    }
+
+    /* 桃鉄風マス */
+    .cell {
+      position: relative;
+      min-height: 54px;
+      border-radius: 10px;
+      border: 3px solid rgba(0,0,0,0.15);
+      overflow: hidden;
+      display: flex; flex-direction: column;
+      box-shadow: 0 3px 0 rgba(0,0,0,0.15);
+      transition: transform 0.15s;
+    }
+
+    .cell-station {
+      padding: 2px 4px;
+      font-size: 0.58rem;
+      font-weight: bold;
+      text-align: center;
+      color: #fff;
+      text-shadow: 0 1px 1px rgba(0,0,0,0.3);
+      line-height: 1.2;
+      min-height: 1.4em;
+    }
+
+    .cell-body {
+      flex: 1;
+      background: #fff;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 2px 3px 4px;
+      text-align: center;
+    }
+
+    .cell-name { font-size: 0.62rem; font-weight: bold; color: #2c3e50; line-height: 1.15; }
+    .cell-sub { font-size: 0.5rem; color: #7f8c8d; margin-top: 1px; }
+    .cell-icon { font-size: 0.75rem; }
+
+    /* マス種類の色（桃鉄風パステル） */
+    .cell.start .cell-station { background: #27ae60; }
+    .cell.goal .cell-station { background: linear-gradient(90deg, #f39c12, #e74c3c); font-size: 0.65rem; }
+    .cell.quiz .cell-station { background: #3498db; }
+    .cell.rest .cell-station { background: #9b59b6; }
+    .cell.event .cell-station { background: #e67e22; }
+
+    .cell.color-pink .cell-station { background: #e84393; }
+    .cell.color-red .cell-station { background: #e74c3c; }
+    .cell.color-orange .cell-station { background: #e67e22; }
+    .cell.color-yellow .cell-station { background: #f1c40f; color: #5a4a10; text-shadow: none; }
+    .cell.color-green .cell-station { background: #2ecc71; }
+    .cell.color-blue .cell-station { background: #3498db; }
+    .cell.color-purple .cell-station { background: #9b59b6; }
+    .cell.color-teal .cell-station { background: #1abc9c; }
+
+    .cell.goal {
+      border: 4px solid #f1c40f;
+      box-shadow: 0 0 16px rgba(241, 196, 15, 0.7), 0 4px 0 #c0392b;
+      animation: goalPulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes goalPulse {
+      50% { box-shadow: 0 0 24px rgba(241, 196, 15, 0.9), 0 4px 0 #c0392b; }
+    }
+
+    .cell.active {
+      transform: scale(1.1);
+      z-index: 5;
+      box-shadow: 0 0 0 3px #fff, 0 0 0 6px #e74c3c, 0 4px 12px rgba(0,0,0,0.3);
+    }
+
+    .player-token {
+      position: absolute; bottom: 1px; right: 1px;
+      width: 22px; height: 22px;
+      background: #e74c3c; border: 2px solid #fff;
+      border-radius: 50%; font-size: 0.65rem;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+      z-index: 2;
+    }
+
+    .board-legend {
+      display: flex; flex-wrap: wrap; gap: 8px 14px;
+      justify-content: center; margin-top: 10px;
+      font-size: 0.72rem; color: #fff; font-weight: bold;
+    }
+
+    .leg-dot {
+      display: inline-block; width: 12px; height: 12px;
+      border-radius: 3px; vertical-align: middle; margin-right: 3px;
+      border: 1px solid rgba(255,255,255,0.5);
+    }
+
+    /* モーダル（桃鉄風） */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: none; align-items: center; justify-content: center;
+      z-index: 10050; padding: 16px;
+    }
+
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: #fff;
+      border: 5px solid #e74c3c;
+      border-radius: 20px;
+      padding: 24px 20px 20px;
+      max-width: 460px; width: 100%;
+      box-shadow: 0 8px 0 #c0392b, 0 16px 32px rgba(0,0,0,0.3);
+      animation: modalPop 0.3s ease;
+    }
+
+    @keyframes modalPop {
+      from { transform: scale(0.9); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-header {
+      background: linear-gradient(90deg, #3498db, #2980b9);
+      color: #fff; font-weight: bold;
+      padding: 8px 14px; border-radius: 10px;
+      margin-bottom: 14px; font-size: 0.88rem;
+    }
+
+    .modal h2 {
+      font-size: 1.02rem; color: #2c3e50;
+      margin-bottom: 14px; line-height: 1.55;
+    }
+
+    .quiz-options { display: flex; flex-direction: column; gap: 8px; }
+
+    .quiz-btn {
+      background: #fef9e7; border: 3px solid #f39c12;
+      color: #2c3e50; padding: 11px 14px;
+      border-radius: 12px; font-family: inherit;
+      font-size: 0.9rem; font-weight: bold;
+      cursor: pointer; text-align: left;
+    }
+
+    .quiz-btn:hover:not(:disabled) { background: #fdebd0; }
+    .quiz-btn.correct { background: #d5f5e3; border-color: #27ae60; }
+    .quiz-btn.wrong { background: #fadbd8; border-color: #e74c3c; }
+
+    .modal-result { margin-top: 12px; text-align: center; font-weight: bold; font-size: 0.92rem; }
+    .modal-result.ok { color: #27ae60; }
+    .modal-result.ng { color: #e74c3c; }
+
+    .btn-next {
+      display: block; margin: 14px auto 0;
+      background: linear-gradient(180deg, #2ecc71, #27ae60);
+      color: #fff; border: none; border-bottom: 4px solid #1e8449;
+      padding: 10px 32px; border-radius: 20px;
+      font-family: inherit; font-weight: bold; cursor: pointer; font-size: 0.95rem;
+    }
+
+    .goal-modal .modal { text-align: center; border-color: #f1c40f; }
+    .goal-modal .goal-big { font-size: 3rem; margin-bottom: 8px; }
+    .goal-modal h2 { color: #c0392b; font-size: 1.4rem; }
+
+    .clear-screen {
+      display: none; text-align: center; padding: 32px 20px;
+      background: #fff; border: 5px solid #f1c40f;
+      border-radius: 20px; margin-bottom: 20px;
+      box-shadow: 0 8px 0 #e67e22;
+    }
+
+    .clear-screen.show { display: block; }
+    .clear-screen h2 { color: #c0392b; font-size: 1.4rem; margin-bottom: 10px; }
+    .clear-screen p { color: #555; margin-bottom: 16px; }
+
+    .main-btn {
+      background: #3498db; color: #fff; border: none;
+      border-bottom: 4px solid #2980b9; padding: 10px 18px;
+      border-radius: 16px; font-family: inherit; font-weight: bold;
+      cursor: pointer; text-decoration: none; display: inline-block;
+      margin: 4px;
+    }
+
+    footer { text-align: center; padding: 20px; color: #fff; font-size: 0.82rem; }
+    footer a { color: #fff; font-weight: bold; }
+
+    @media (max-width: 560px) {
+      .board-grid { gap: 3px; }
+      .cell { min-height: 48px; border-radius: 8px; }
+      .cell-station { font-size: 0.5rem; }
+      .cell-name { font-size: 0.55rem; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="scrollBar"></div>
+
+  <div class="container">
+
+    <a href="index.html" class="back-link">← トップへ</a>
+
+    <header>
+      <h1>🍑 信長クイズ桃鉄 🚃</h1>
+      <p class="subtitle">— 天下布武の旅 — クイズに答えてゴールを目指せ！</p>
+    </header>
+
+    <p class="intro">
+      <strong>桃鉄風</strong>の日本地図を、サイコロで進もう！
+      駅（マス）に止まると<strong>信長クイズ</strong>が出るよ。
+      正解数を増やして、<strong>ゴール（天下統一）</strong>を目指せ！　不正解は1マス戻る。
+    </p>
+
+    <div class="clear-screen" id="clearScreen">
+      <div style="font-size:2.5rem;">🍑🏯✨</div>
+      <h2>ゴール！天下統一クリア！</h2>
+      <p>信長クイズ桃鉄、完全制覇！<br>自由研究、おつかれさま！</p>
+      <button type="button" class="main-btn" id="btnRestart">もう一度</button>
+      <a href="index.html" class="main-btn">トップへ</a>
+    </div>
+
+    <div class="game-play-area game-zoom" id="gamePlayArea">
+
+    <div class="control-panel">
+      <div class="status">
+        <div class="status-label">マス</div>
+        <div class="status-value" id="posDisplay">0</div>
+      </div>
+      <div class="status">
+        <div class="status-label">正解数</div>
+        <div class="status-value" id="scoreDisplay">0</div>
+      </div>
+      <div class="dice-wrap">
+        <div class="dice" id="diceFace">?</div>
+        <button type="button" class="btn-roll" id="btnRoll">サイコロを振る！</button>
+      </div>
+      <div class="message-box" id="messageBox">尾張駅スタート！サイコロを振ろう</div>
+    </div>
+
+    <p class="game-zoom-hint">🔍 拡大ボタンで、プレイ中でも画面を大きくできます</p>
+
+    <div class="board-frame" id="boardWrap">
+      <p class="board-title">🗾 信長天下布武ライン 🗾</p>
+      <div class="board-inner">
+        <div class="board-grid" id="boardGrid"></div>
+      </div>
+      <div class="board-legend">
+        <span><i class="leg-dot" style="background:#27ae60;"></i>スタート</span>
+        <span><i class="leg-dot" style="background:#3498db;"></i>クイズ</span>
+        <span><i class="leg-dot" style="background:#9b59b6;"></i>休憩</span>
+        <span><i class="leg-dot" style="background:#e67e22;"></i>イベント</span>
+        <span><i class="leg-dot" style="background:#f1c40f;"></i>ゴール</span>
+      </div>
+    </div>
+
+    </div>
+
+    <footer>
+      <a href="index.html">← 歴史紹介ページ</a>
+      <p>小学6年生 夏休み自由研究 © 2026</p>
+    </footer>
+
+  </div>
+
+  <div class="modal-overlay" id="quizModal">
+    <div class="modal">
+      <div class="modal-header" id="quizRegion">📍 クイズ</div>
+      <h2 id="quizQuestion"></h2>
+      <div class="quiz-options" id="quizOptions"></div>
+      <p class="modal-result" id="quizResult"></p>
+      <button type="button" class="btn-next" id="btnQuizNext" style="display:none;">次の駅へ →</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="eventModal">
+    <div class="modal">
+      <div class="modal-header" id="eventRegion">🎴 イベント</div>
+      <h2 id="eventTitle"></h2>
+      <p id="eventText" style="color:#555;margin-bottom:12px;"></p>
+      <button type="button" class="btn-next" id="btnEventOk">OK！</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay goal-modal" id="goalModal">
+    <div class="modal">
+      <div class="goal-big">🍑🏯</div>
+      <h2>ゴール到着！</h2>
+      <p style="color:#555;margin-bottom:14px;">天下統一ゴール！<br>正解数：<strong id="finalScore">0</strong> 問</p>
+      <button type="button" class="btn-next" id="btnGoalOk">やったー！</button>
+    </div>
+  </div>
+
+  <script>
+    /*
+      桃鉄風すごろく
+      外周26マス（0スタート → 25ゴール）+ クイズ20問
+    */
+
+    const GRID_ROWS = 7;
+    const GRID_COLS = 9;
+
+    /* 外周パス（下→右→上→左） */
+    const pathCoords = [
+      { row: 6, col: 0 }, { row: 6, col: 1 }, { row: 6, col: 2 }, { row: 6, col: 3 },
+      { row: 6, col: 4 }, { row: 6, col: 5 }, { row: 6, col: 6 }, { row: 6, col: 7 },
+      { row: 5, col: 7 }, { row: 4, col: 7 }, { row: 3, col: 7 }, { row: 2, col: 7 },
+      { row: 1, col: 7 }, { row: 0, col: 7 }, { row: 0, col: 6 }, { row: 0, col: 5 },
+      { row: 0, col: 4 }, { row: 0, col: 3 }, { row: 0, col: 2 }, { row: 0, col: 1 },
+      { row: 1, col: 0 }, { row: 2, col: 0 }, { row: 3, col: 0 }, { row: 4, col: 0 },
+      { row: 5, col: 0 }, { row: 6, col: 8 }
+    ];
+
+    const cells = [
+      { id: 0, type: "start", station: "尾張駅", name: "スタート", icon: "🚩", color: "" },
+      {
+        id: 1, type: "quiz", station: "駿河駅", name: "桶狭間", icon: "❓", color: "color-red",
+        question: "信長が少ない人数で大勝した戦いは？",
+        options: ["桶狭間の戦い", "関ヶ原の戦い", "川中島の戦い"],
+        answer: 0, hint: "1560年・今川義元を破った！"
+      },
+      {
+        id: 2, type: "quiz", station: "駿河駅", name: "今川", icon: "❓", color: "color-orange",
+        question: "桶狭間で信長に討たれた大名は？",
+        options: ["今川義元", "武田信玄", "上杉謙信"],
+        answer: 0, hint: "駿河の大名だった。"
+      },
+      {
+        id: 3, type: "event", station: "尾張駅", name: "イベント", icon: "🎴", color: "color-yellow",
+        title: "うつけ伝説！", text: "若いころ「うつけ（バカ）」と呼ばれた信長。でも本当は頭がよかった！"
+      },
+      {
+        id: 4, type: "quiz", station: "三河駅", name: "家康", icon: "❓", color: "color-green",
+        question: "信長と同盟して長篠の戦いに出た大名は？",
+        options: ["徳川家康", "毛利元就", "北条氏康"],
+        answer: 0, hint: "のちに江戸幕府を開く。"
+      },
+      {
+        id: 5, type: "rest", station: "伊勢駅", name: "どっこい", icon: "☕", color: "color-purple",
+        message: "伊勢参りでひと休み！次のサイコロから再開。"
+      },
+      {
+        id: 6, type: "quiz", station: "長篠駅", name: "鉄砲", icon: "❓", color: "color-blue",
+        question: "長篠の戦いで信長が大量に使った武器は？",
+        options: ["鉄砲", "弓矢だけ", "刀だけ"],
+        answer: 0, hint: "三段斉射が有名！"
+      },
+      {
+        id: 7, type: "quiz", station: "長篠駅", name: "1575年", icon: "❓", color: "color-teal",
+        question: "長篠の戦いが起きた年は？",
+        options: ["1575年", "1560年", "1582年"],
+        answer: 0, hint: "武田軍を破った年。"
+      },
+      {
+        id: 8, type: "quiz", station: "甲斐駅", name: "武田", icon: "❓", color: "color-red",
+        question: "長篠で大敗した武田の当主は？",
+        options: ["武田勝頼", "武田信玄", "伊達政宗"],
+        answer: 0, hint: "信玄の子。"
+      },
+      {
+        id: 9, type: "quiz", station: "近江駅", name: "浅井", icon: "❓", color: "color-pink",
+        question: "信長の姉・お市の方の夫は？",
+        options: ["浅井長政", "羽柴秀吉", "柴田勝家"],
+        answer: 0, hint: "のちに敵対した。"
+      },
+      {
+        id: 10, type: "quiz", station: "越前駅", name: "朝倉", icon: "❓", color: "color-orange",
+        question: "越前の大名で信長と戦った武将は？",
+        options: ["朝倉義景", "足利義昭", "北条政宗"],
+        answer: 0, hint: "1573年に滅亡。"
+      },
+      {
+        id: 11, type: "event", station: "京都駅", name: "イベント", icon: "🎴", color: "color-yellow",
+        title: "南蛮帽！", text: "信長はヨーロッパ風の広いつばの帽子（南蛮帽）をかぶることがあった。"
+      },
+      {
+        id: 12, type: "quiz", station: "比叡山駅", name: "延暦寺", icon: "❓", color: "color-green",
+        question: "1571年、信長が焼き討ちした寺は？",
+        options: ["延暦寺", "東大寺", "金閣寺"],
+        answer: 0, hint: "比叡山にある。"
+      },
+      {
+        id: 13, type: "quiz", station: "京都駅", name: "将軍", icon: "❓", color: "color-blue",
+        question: "信長が追放した室町幕府の将軍は？",
+        options: ["足利義昭", "足利義満", "源頼朝"],
+        answer: 0, hint: "1573年に追放。"
+      },
+      {
+        id: 14, type: "rest", station: "安土駅", name: "どっこい", icon: "☕", color: "color-purple",
+        message: "安土城下で休憩！あと少しでゴール。"
+      },
+      {
+        id: 15, type: "quiz", station: "岐阜駅", name: "天下布武", icon: "❓", color: "color-teal",
+        question: "信長のスローガン「天下布武」の意味は？",
+        options: ["武力で天下を平定", "天下で布を売る", "武田を倒す"],
+        answer: 0, hint: "統一への意志！"
+      },
+      {
+        id: 16, type: "quiz", station: "岐阜駅", name: "主人公", icon: "❓", color: "color-red",
+        question: "このゲームの主人公の武将は？",
+        options: ["織田信長", "豊臣秀吉", "徳川家康"],
+        answer: 0, hint: "尾張出身！"
+      },
+      {
+        id: 17, type: "quiz", station: "安土駅", name: "安土城", icon: "❓", color: "color-orange",
+        question: "信長が築いた、当時最大級の城は？",
+        options: ["安土城", "大阪城", "姫路城"],
+        answer: 0, hint: "琵琶湖のほとり。"
+      },
+      {
+        id: 18, type: "quiz", station: "中国駅", name: "秀吉", icon: "❓", color: "color-green",
+        question: "信長の家臣で、のち天下人になった人は？",
+        options: ["豊臣秀吉", "石田三成", "前田利家"],
+        answer: 0, hint: "羽柴秀吉とも呼ばれた。"
+      },
+      {
+        id: 19, type: "quiz", station: "北陸駅", name: "柴田", icon: "❓", color: "color-blue",
+        question: "信長の筆頭家老（いちばん偉い家臣）と言われた武将は？",
+        options: ["柴田勝家", "森蘭丸", "明智光秀"],
+        answer: 0, hint: "北陸方面を任された。"
+      },
+      {
+        id: 20, type: "quiz", station: "越後駅", name: "上杉", icon: "❓", color: "color-purple",
+        question: "「軍神」と呼ばれた越後の大名は？",
+        options: ["上杉謙信", "伊達政宗", "長宗我部元親"],
+        answer: 0, hint: "ライバル的存在。"
+      },
+      {
+        id: 21, type: "quiz", station: "京都駅", name: "本能寺", icon: "❓", color: "color-pink",
+        question: "信長が最期を迎えた寺は？",
+        options: ["本能寺", "清水寺", "東大寺"],
+        answer: 0, hint: "本能寺の変で有名。"
+      },
+      {
+        id: 22, type: "quiz", station: "京都駅", name: "光秀", icon: "❓", color: "color-red",
+        question: "本能寺の変で信長に裏切った家臣は？",
+        options: ["明智光秀", "羽柴秀吉", "前田利家"],
+        answer: 0, hint: "「敵は本能寺にあり」"
+      },
+      {
+        id: 23, type: "quiz", station: "二条駅", name: "信忠", icon: "❓", color: "color-teal",
+        question: "信長の嫡男（後継者）の名前は？",
+        options: ["織田信忠", "織田信孝", "森蘭丸"],
+        answer: 0, hint: "本能寺の変のあと殉死。"
+      },
+      {
+        id: 24, type: "quiz", station: "京都駅", name: "1582年", icon: "❓", color: "color-orange",
+        question: "本能寺の変が起きた年は？",
+        options: ["1582年", "1575年", "1560年"],
+        answer: 0, hint: "信長51歳のとき。"
+      },
+      {
+        id: 25, type: "goal", station: "ゴール", name: "天下統一", icon: "🏯", color: "",
+        pos: { row: 0, col: 8, rowSpan: 1, colSpan: 1 }
+      }
+    ];
+
+    /* 座標を割り当て（ゴール以外） */
+    cells.forEach(function (cell, i) {
+      if (cell.id < 25) {
+        cell.pos = pathCoords[i];
+      } else {
+        cell.pos = { row: 0, col: 8 };
+      }
+    });
+
+    let playerPos = 0;
+    let correctCount = 0;
+    let waitingModal = false;
+    let gameOver = false;
+
+    const boardGrid = document.getElementById("boardGrid");
+    const posDisplay = document.getElementById("posDisplay");
+    const scoreDisplay = document.getElementById("scoreDisplay");
+    const messageBox = document.getElementById("messageBox");
+    const diceFace = document.getElementById("diceFace");
+    const btnRoll = document.getElementById("btnRoll");
+    const quizModal = document.getElementById("quizModal");
+    const eventModal = document.getElementById("eventModal");
+    const goalModal = document.getElementById("goalModal");
+    const clearScreen = document.getElementById("clearScreen");
+    const gamePlayArea = document.getElementById("gamePlayArea");
+    const boardWrap = document.getElementById("boardWrap");
+
+    function getCell(id) {
+      return cells.find(function (c) { return c.id === id; });
+    }
+
+    function renderBoard() {
+      boardGrid.innerHTML = "";
+      const slotMap = {};
+      cells.forEach(function (cell) {
+        const p = cell.pos;
+        slotMap[p.row + "," + p.col] = cell;
+      });
+
+      const rendered = {};
+
+      for (let r = 0; r < GRID_ROWS; r++) {
+        for (let c = 0; c < GRID_COLS; c++) {
+          const cell = slotMap[r + "," + c];
+
+          if (!cell) {
+            const sea = document.createElement("div");
+            sea.className = "sea-tile";
+            sea.style.gridRowStart = r + 1;
+            sea.style.gridColumnStart = c + 1;
+            boardGrid.appendChild(sea);
+            continue;
+          }
+
+          if (cell.pos.row !== r || cell.pos.col !== c) continue;
+          if (rendered[cell.id]) continue;
+          rendered[cell.id] = true;
+
+          const div = document.createElement("div");
+          div.className = "cell " + cell.type + " " + (cell.color || "");
+          if (cell.id === playerPos) div.classList.add("active");
+          div.style.gridRowStart = r + 1;
+          div.style.gridColumnStart = c + 1;
+
+          div.innerHTML =
+            "<div class=\"cell-station\">" + cell.station + "</div>" +
+            "<div class=\"cell-body\">" +
+            "<span class=\"cell-name\">" + cell.name + "</span>" +
+            (cell.icon ? "<span class=\"cell-icon\">" + cell.icon + "</span>" : "") +
+            "</div>";
+
+          if (cell.id === playerPos) {
+            const token = document.createElement("span");
+            token.className = "player-token";
+            token.textContent = "🚃";
+            div.appendChild(token);
+          }
+          boardGrid.appendChild(div);
+        }
+      }
+    }
+
+    function setMessage(text) {
+      messageBox.textContent = text;
+    }
+
+    function updateStatus() {
+      posDisplay.textContent = playerPos;
+      scoreDisplay.textContent = correctCount;
+      renderBoard();
+    }
+
+    btnRoll.addEventListener("click", function () {
+      if (waitingModal || gameOver) return;
+      btnRoll.disabled = true;
+      diceFace.classList.add("rolling");
+      const roll = Math.floor(Math.random() * 6) + 1;
+      diceFace.textContent = roll;
+      setTimeout(function () {
+        diceFace.classList.remove("rolling");
+        movePlayer(roll);
+      }, 420);
+    });
+
+    function movePlayer(steps) {
+      let left = steps;
+      const maxId = cells.length - 1;
+
+      function step() {
+        if (left <= 0) { onLand(); return; }
+        if (playerPos < maxId) {
+          playerPos++;
+          left--;
+          updateStatus();
+          setTimeout(step, 220);
+        } else {
+          onLand();
+        }
+      }
+      step();
+    }
+
+    function onLand() {
+      updateStatus();
+      const cell = getCell(playerPos);
+
+      if (cell.type === "goal") {
+        gameOver = true;
+        btnRoll.disabled = true;
+        document.getElementById("finalScore").textContent = correctCount;
+        goalModal.classList.add("open");
+        return;
+      }
+
+      if (cell.type === "start") {
+        setMessage("尾張駅スタート！サイコロを振ろう");
+        btnRoll.disabled = false;
+        return;
+      }
+
+      if (cell.type === "rest") {
+        setMessage("☕ " + cell.message);
+        btnRoll.disabled = false;
+        return;
+      }
+
+      if (cell.type === "event") {
+        waitingModal = true;
+        document.getElementById("eventRegion").textContent = "🎴 " + cell.station;
+        document.getElementById("eventTitle").textContent = cell.title;
+        document.getElementById("eventText").textContent = cell.text;
+        eventModal.classList.add("open");
+        setMessage(cell.title);
+        return;
+      }
+
+      if (cell.type === "quiz") {
+        waitingModal = true;
+        showQuiz(cell);
+      }
+    }
+
+    function showQuiz(cell) {
+      document.getElementById("quizRegion").textContent = "📍 " + cell.station + " — " + cell.name;
+      document.getElementById("quizQuestion").textContent = cell.question;
+      document.getElementById("quizResult").textContent = "";
+      document.getElementById("quizResult").className = "modal-result";
+      document.getElementById("btnQuizNext").style.display = "none";
+
+      const opts = document.getElementById("quizOptions");
+      opts.innerHTML = "";
+      cell.options.forEach(function (opt, i) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "quiz-btn";
+        btn.textContent = opt;
+        btn.addEventListener("click", function () { answerQuiz(cell, i, btn); });
+        opts.appendChild(btn);
+      });
+      quizModal.classList.add("open");
+    }
+
+    function answerQuiz(cell, chosen, clicked) {
+      document.querySelectorAll(".quiz-btn").forEach(function (b) { b.disabled = true; });
+      const res = document.getElementById("quizResult");
+
+      if (chosen === cell.answer) {
+        clicked.classList.add("correct");
+        correctCount++;
+        scoreDisplay.textContent = correctCount;
+        res.textContent = "⭕ 正解！ " + cell.hint;
+        res.className = "modal-result ok";
+        setMessage(cell.station + " 正解！");
+      } else {
+        clicked.classList.add("wrong");
+        document.querySelectorAll(".quiz-btn")[cell.answer].classList.add("correct");
+        res.textContent = "❌ 1マス戻る… 答えは「" + cell.options[cell.answer] + "」";
+        res.className = "modal-result ng";
+        if (playerPos > 0) playerPos--;
+        updateStatus();
+        setMessage("1マス戻った！");
+      }
+      document.getElementById("btnQuizNext").style.display = "block";
+    }
+
+    document.getElementById("btnQuizNext").addEventListener("click", function () {
+      quizModal.classList.remove("open");
+      waitingModal = false;
+      btnRoll.disabled = false;
+    });
+
+    document.getElementById("btnEventOk").addEventListener("click", function () {
+      eventModal.classList.remove("open");
+      waitingModal = false;
+      btnRoll.disabled = false;
+    });
+
+    document.getElementById("btnGoalOk").addEventListener("click", function () {
+      goalModal.classList.remove("open");
+      if (window.GameScreenZoom && window.GameScreenZoom.isOpen()) {
+        window.GameScreenZoom.close();
+      }
+      gamePlayArea.style.display = "none";
+      clearScreen.classList.add("show");
+      setMessage("クリア！");
+    });
+
+    document.getElementById("btnRestart").addEventListener("click", function () {
+      playerPos = 0;
+      correctCount = 0;
+      waitingModal = false;
+      gameOver = false;
+      diceFace.textContent = "?";
+      clearScreen.classList.remove("show");
+      goalModal.classList.remove("open");
+      quizModal.classList.remove("open");
+      eventModal.classList.remove("open");
+      gamePlayArea.style.display = "";
+      btnRoll.disabled = false;
+      setMessage("尾張駅スタート！");
+      updateStatus();
+    });
+
+    window.addEventListener("scroll", function () {
+      const total = document.documentElement.scrollHeight - window.innerHeight;
+      document.getElementById("scrollBar").style.width =
+        (total > 0 ? window.scrollY / total : 0) * 100 + "%";
+    });
+
+    renderBoard();
+  </script>
+
+  <script src="assets/game-screen-lightbox.js"></script>
+
+</body>
+</html>

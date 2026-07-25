@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ゲート通過型ゾンビランナー</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(180deg, #0d1117 0%, #161b22 50%, #0d1117 100%);
+      font-family: "Segoe UI", "Hiragino Sans", "Yu Gothic", sans-serif;
+      color: #e6edf3;
+      padding: 20px;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      letter-spacing: 0.05em;
+      color: #58a6ff;
+    }
+
+    .hud {
+      width: 400px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+    }
+
+    .hud span {
+      background: rgba(255, 255, 255, 0.06);
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow:
+        0 0 0 2px rgba(88, 166, 255, 0.3),
+        0 8px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    canvas {
+      display: block;
+      width: 400px;
+      height: 600px;
+      background: #1a2332;
+      cursor: none;
+    }
+
+    .help {
+      width: 400px;
+      margin-top: 10px;
+      font-size: 0.75rem;
+      color: #8b949e;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.72);
+      gap: 16px;
+    }
+
+    .overlay.visible {
+      display: flex;
+    }
+
+    .overlay h2 {
+      font-size: 1.6rem;
+      color: #f85149;
+    }
+
+    .overlay p {
+      font-size: 1rem;
+      color: #c9d1d9;
+    }
+
+    #retryBtn {
+      padding: 10px 28px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #fff;
+      background: linear-gradient(135deg, #238636, #2ea043);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    #retryBtn:hover {
+      transform: scale(1.05);
+      box-shadow: 0 4px 16px rgba(46, 160, 67, 0.4);
+    }
+
+    .controls {
+      width: 400px;
+      display: flex;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .controls button {
+      flex: 1;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #e6edf3;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.15s;
+    }
+
+    #pauseBtn {
+      background: rgba(88, 166, 255, 0.15);
+    }
+
+    #pauseBtn:hover {
+      background: rgba(88, 166, 255, 0.28);
+      transform: scale(1.02);
+    }
+
+    #startBtn {
+      background: rgba(210, 153, 34, 0.18);
+      border-color: rgba(210, 153, 34, 0.35);
+    }
+
+    #startBtn:hover {
+      background: rgba(210, 153, 34, 0.32);
+      transform: scale(1.02);
+    }
+
+    .overlay h2.pause-title {
+      color: #58a6ff;
+    }
+  </style>
+</head>
+<body>
+  <h1>ゲート通過型ゾンビランナー</h1>
+  <div class="hud">
+    <span id="scoreLabel">スコア: 0</span>
+    <span id="companionsLabel">仲間: 1</span>
+    <span id="fireRateLabel">連射: 1</span>
+    <span id="bulletLevelLabel">弾Lv: 0</span>
+  </div>
+  <div class="controls">
+    <button id="pauseBtn" type="button">一時停止</button>
+    <button id="startBtn" type="button">スタート</button>
+  </div>
+  <div class="canvas-wrap">
+    <canvas id="game" width="400" height="600"></canvas>
+    <div class="overlay" id="pauseOverlay">
+      <h2 class="pause-title">一時停止中</h2>
+      <p>「再開」ボタンまたは P キーで続行</p>
+    </div>
+    <div class="overlay" id="overlay">
+      <h2>GAME OVER</h2>
+      <p id="finalScore">スコア: 0</p>
+      <button id="retryBtn">リトライ</button>
+    </div>
+  </div>
+  <p class="help">敵10体ごとに弾エフェクトUP → 終盤で理不尽MEGA BOSS登場 ／ 落とし穴に注意！</p>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width;
+    const H = canvas.height;
+
+    const scoreLabel = document.getElementById("scoreLabel");
+    const companionsLabel = document.getElementById("companionsLabel");
+    const fireRateLabel = document.getElementById("fireRateLabel");
+    const bulletLevelLabel = document.getElementById("bulletLevelLabel");
+    const overlay = document.getElementById("overlay");
+    const pauseOverlay = document.getElementById("pauseOverlay");
+    const finalScoreEl = document.getElementById("finalScore");
+    const retryBtn = document.getElementById("retryBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const startBtn = document.getElementById("startBtn");
+
+    const PLAYER_Y = H - 60;
+    const PLAYER_R = 16;
+    const SCROLL_SPEED = 2.2;
+    const BULLET_SPEED = 7;
+    const ZOMBIE_HP = 10;
+    const ZOMBIE_R = 16;
+    const BOSS_HP = 90;
+    const BOSS_R = 38;
+    const BOSS_SIZE = 80;
+    const MEGA_BOSS_HP = 280;
+    const MEGA_BOSS_R = 58;
+    const MEGA_BOSS_SIZE = 140;
+    const SPRITE_DRAW_W = 32;
+
+    const allyImg = new Image();
+    allyImg.src = "assets/ally.png";
+    let allyReady = false;
+    allyImg.onload = () => { allyReady = true; };
+
+    const zombieImg = new Image();
+    zombieImg.src = "assets/zombie.png";
+    let zombieReady = false;
+    zombieImg.onload = () => { zombieReady = true; };
+
+    let keys = { left: false, right: false };
+    let mouseX = W / 2;
+    let gameOver = false;
+    let paused = false;
+    let score = 0;
+    let companions = 1;
+    let fireRate = 1;
+    let fireCooldown = 0;
+    let frame = 0;
+    let roadOffset = 0;
+
+    let player = { x: W / 2, y: PLAYER_Y };
+    let bullets = [];
+    let zombies = [];
+    let gates = [];
+    let pits = [];
+
+    let spawnGateTimer = 0;
+    let spawnZombieTimer = 0;
+    let spawnPitTimer = 0;
+    let bossSpawnTimer = 0;
+    let killCount = 0;
+    let bulletLevel = 0;
+    let megaBossSpawned = false;
+
+    const PHASE_MID = 1500;
+    const PHASE_LATE = 4000;
+    const PHASE_MEGA = 6500;
+
+    function getPhase() {
+      if (score < PHASE_MID) return "early";
+      if (score < PHASE_LATE) return "mid";
+      return "late";
+    }
+
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      mouseX = ((e.clientX - rect.left) / rect.width) * W;
+      if (!gameOver && !paused) {
+        player.x = Math.max(PLAYER_R, Math.min(W - PLAYER_R, mouseX));
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") keys.left = true;
+      if (e.key === "ArrowRight" || e.key === "d") keys.right = true;
+      if (e.key === "p" || e.key === "P" || e.key === "Escape") togglePause();
+    });
+
+    document.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") keys.left = false;
+      if (e.key === "ArrowRight" || e.key === "d") keys.right = false;
+    });
+
+    retryBtn.addEventListener("click", resetGame);
+    pauseBtn.addEventListener("click", togglePause);
+    startBtn.addEventListener("click", resetGame);
+
+    function setPaused(value) {
+      paused = value;
+      pauseBtn.textContent = paused ? "再開" : "一時停止";
+      pauseOverlay.classList.toggle("visible", paused);
+    }
+
+    function togglePause() {
+      if (gameOver) return;
+      setPaused(!paused);
+    }
+
+    function endGame() {
+      gameOver = true;
+      setPaused(false);
+      overlay.classList.add("visible");
+      finalScoreEl.textContent = `スコア: ${score}`;
+    }
+
+    function resetGame() {
+      gameOver = false;
+      setPaused(false);
+      score = 0;
+      companions = 2;
+      fireRate = 1;
+      fireCooldown = 0;
+      frame = 0;
+      roadOffset = 0;
+      player.x = W / 2;
+      bullets = [];
+      zombies = [];
+      gates = [];
+      pits = [];
+      spawnGateTimer = 30;
+      spawnZombieTimer = 90;
+      spawnPitTimer = 200;
+      bossSpawnTimer = 250;
+      killCount = 0;
+      bulletLevel = 0;
+      megaBossSpawned = false;
+      overlay.classList.remove("visible");
+      updateHud();
+    }
+
+    function updateHud() {
+      scoreLabel.textContent = `スコア: ${score}`;
+      companionsLabel.textContent = `仲間: ${companions}`;
+      fireRateLabel.textContent = `連射: ${fireRate}`;
+      bulletLevelLabel.textContent = `弾Lv: ${bulletLevel}`;
+    }
+
+    function spawnGate() {
+      const phase = getPhase();
+      const roll = Math.random();
+      let t;
+
+      if (phase === "early") {
+        if (roll < 0.60) t = { label: "+1", kind: "add", value: 1, negative: false };
+        else if (roll < 0.88) t = { label: "+2", kind: "add", value: 2, negative: false };
+        else t = { label: "x2", kind: "mul", value: 2, negative: false };
+      } else if (phase === "mid") {
+        if (roll < 0.15) t = { label: "-2", kind: "sub", value: 2, negative: true };
+        else if (roll < 0.28) t = { label: "÷2", kind: "div", value: 2, negative: true };
+        else if (roll < 0.50) t = { label: "+2", kind: "add", value: 2, negative: false };
+        else if (roll < 0.72) t = { label: "+3", kind: "add", value: 3, negative: false };
+        else if (roll < 0.88) t = { label: "+1", kind: "add", value: 1, negative: false };
+        else t = { label: "x2", kind: "mul", value: 2, negative: false };
+      } else {
+        if (roll < 0.22) t = { label: "-2", kind: "sub", value: 2, negative: true };
+        else if (roll < 0.40) t = { label: "-3", kind: "sub", value: 3, negative: true };
+        else if (roll < 0.58) t = { label: "÷2", kind: "div", value: 2, negative: true };
+        else if (roll < 0.74) t = { label: "+1", kind: "add", value: 1, negative: false };
+        else if (roll < 0.88) t = { label: "+2", kind: "add", value: 2, negative: false };
+        else t = { label: "x2", kind: "mul", value: 2, negative: false };
+      }
+
+      gates.push({
+        x: 60 + Math.random() * (W - 120),
+        y: -30,
+        w: 70,
+        h: 36,
+        label: t.label,
+        kind: t.kind,
+        value: t.value,
+        negative: t.negative,
+        passed: false,
+      });
+    }
+
+    function spawnZombie(kind) {
+      const isMega = kind === "mega";
+      const isBoss = kind === "boss" || isMega;
+      const hp = isMega ? MEGA_BOSS_HP : isBoss ? BOSS_HP : ZOMBIE_HP;
+      const r = isMega ? MEGA_BOSS_R : isBoss ? BOSS_R : ZOMBIE_R;
+      const size = isMega ? MEGA_BOSS_SIZE : isBoss ? BOSS_SIZE : SPRITE_DRAW_W;
+      zombies.push({
+        x: isMega ? W / 2 : 40 + Math.random() * (W - 80),
+        y: isMega ? -100 : isBoss ? -50 : -30,
+        hp,
+        maxHp: hp,
+        r,
+        size,
+        isBoss,
+        isMega,
+      });
+    }
+
+    function spawnZombieWave() {
+      const phase = getPhase();
+
+      if (phase === "early") {
+        spawnZombie("normal");
+        return;
+      }
+
+      if (phase === "mid") {
+        spawnZombie("normal");
+        if (Math.random() < 0.45) spawnZombie("normal");
+        if (Math.random() < 0.15) spawnZombie("normal");
+        return;
+      }
+
+      spawnZombie("normal");
+      if (Math.random() < 0.70) spawnZombie("normal");
+      if (Math.random() < 0.40) spawnZombie("normal");
+    }
+
+    function nextGateInterval() {
+      const phase = getPhase();
+      if (phase === "early") return 70 + Math.random() * 40;
+      if (phase === "mid") return 120 + Math.random() * 60;
+      return 140 + Math.random() * 70;
+    }
+
+    function nextZombieInterval() {
+      const phase = getPhase();
+      if (phase === "early") return 80 + Math.random() * 30;
+      if (phase === "mid") return Math.max(38, 65 - Math.floor((score - PHASE_MID) / 200));
+      return Math.max(24, 38 - Math.floor((score - PHASE_LATE) / 400));
+    }
+
+    function nextPitInterval() {
+      const phase = getPhase();
+      if (phase === "early") return 320 + Math.random() * 180;
+      if (phase === "mid") return 200 + Math.random() * 120;
+      return 140 + Math.random() * 100;
+    }
+
+    function spawnPit() {
+      const w = 50 + Math.random() * 40;
+      pits.push({
+        x: 35 + Math.random() * (W - 70 - w),
+        y: -50,
+        w,
+        h: 45,
+      });
+    }
+
+    function drawPit(p) {
+      ctx.fillStyle = "#050505";
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.strokeStyle = "#f85149";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+      ctx.strokeStyle = "rgba(248, 81, 73, 0.35)";
+      ctx.lineWidth = 1;
+      for (let i = p.x + 8; i < p.x + p.w - 4; i += 12) {
+        ctx.beginPath();
+        ctx.moveTo(i, p.y + 4);
+        ctx.lineTo(i + 6, p.y + p.h - 4);
+        ctx.stroke();
+      }
+    }
+
+    function drawAlly(x, y, drawW) {
+      if (!allyReady) {
+        ctx.beginPath();
+        ctx.arc(x, y, drawW / 2, 0, Math.PI * 2);
+        ctx.fillStyle = "#1f6feb";
+        ctx.fill();
+        return;
+      }
+      const drawH = Math.round(drawW * (allyImg.height / allyImg.width));
+      ctx.drawImage(
+        allyImg,
+        x - drawW / 2,
+        y - drawH / 2,
+        drawW,
+        drawH
+      );
+    }
+
+    function drawZombieSprite(x, y, drawW) {
+      if (!zombieReady) {
+        ctx.beginPath();
+        ctx.arc(x, y, drawW / 2, 0, Math.PI * 2);
+        ctx.fillStyle = "#da3633";
+        ctx.fill();
+        return;
+      }
+      const drawH = Math.round(drawW * (zombieImg.height / zombieImg.width));
+      ctx.drawImage(
+        zombieImg,
+        x - drawW / 2,
+        y - drawH / 2,
+        drawW,
+        drawH
+      );
+    }
+
+    function fireBullets() {
+      const count = Math.min(companions, 12);
+      const spread = Math.min(count * 8, 80);
+      const bulletR = 4 + Math.min(bulletLevel, 5);
+      for (let i = 0; i < count; i++) {
+        const offset = count === 1 ? 0 : -spread / 2 + (spread / (count - 1)) * i;
+        bullets.push({
+          x: player.x + offset,
+          y: player.y - SPRITE_DRAW_W / 2 - 2,
+          r: bulletR,
+          born: frame,
+        });
+      }
+    }
+
+    function onEnemyKilled(z) {
+      killCount++;
+      bulletLevel = Math.floor(killCount / 10);
+      if (z.isMega) score += 2500;
+      else if (z.isBoss) score += 800;
+      else score += 100;
+    }
+
+    function drawBullet(b) {
+      const lv = bulletLevel;
+      const t = frame - (b.born || 0);
+
+      if (lv >= 7) {
+        for (let i = 0; i < 4; i++) {
+          const a = t * 0.45 + i * 1.57;
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(
+            b.x + Math.cos(a) * (b.r + 6) - 1,
+            b.y + Math.sin(a) * (b.r + 6) - 1,
+            2, 2
+          );
+        }
+      }
+
+      if (lv >= 6) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + 7 + Math.sin(t * 0.35) * 2, 0, Math.PI * 2);
+        ctx.strokeStyle = `hsla(${(t * 5 + b.x) % 360}, 90%, 65%, 0.55)`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      if (lv >= 5) {
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(t * 0.25);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-b.r - 5, 0);
+        ctx.lineTo(b.r + 5, 0);
+        ctx.moveTo(0, -b.r - 5);
+        ctx.lineTo(0, b.r + 5);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (lv >= 4) {
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(Math.PI / 4 + t * 0.08);
+        ctx.fillStyle = "rgba(88, 166, 255, 0.45)";
+        ctx.fillRect(-b.r - 1, -b.r - 1, (b.r + 1) * 2, (b.r + 1) * 2);
+        ctx.restore();
+      }
+
+      if (lv >= 3) {
+        const grad = ctx.createLinearGradient(b.x, b.y + b.r, b.x, b.y + b.r + 22);
+        grad.addColorStop(0, "rgba(255, 220, 80, 0.85)");
+        grad.addColorStop(1, "transparent");
+        ctx.fillStyle = grad;
+        ctx.fillRect(b.x - 3, b.y, 6, 22);
+      }
+
+      if (lv >= 2) {
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = "#58a6ff";
+      }
+
+      if (lv >= 1) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + 2, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.3)";
+        ctx.fill();
+      }
+
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = lv >= 3 ? "#ffe566" : "#f0e040";
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      if (lv >= 1) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r * 0.45, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff";
+        ctx.fill();
+      }
+    }
+
+    function circleHit(ax, ay, ar, bx, by, br) {
+      const dx = ax - bx;
+      const dy = ay - by;
+      return dx * dx + dy * dy < (ar + br) * (ar + br);
+    }
+
+    function rectCircleHit(rx, ry, rw, rh, cx, cy, cr) {
+      const closestX = Math.max(rx, Math.min(cx, rx + rw));
+      const closestY = Math.max(ry, Math.min(cy, ry + rh));
+      const dx = cx - closestX;
+      const dy = cy - closestY;
+      return dx * dx + dy * dy < cr * cr;
+    }
+
+    function applyGate(gate) {
+      const phase = getPhase();
+      if (gate.kind === "add") {
+        const companionGain = phase === "early" ? 1 : gate.value;
+        companions += companionGain;
+        fireRate += phase === "early" ? Math.min(gate.value, 1) : gate.value;
+      } else if (gate.kind === "sub") {
+        companions -= gate.value;
+        fireRate -= gate.value;
+      } else if (gate.kind === "mul") {
+        if (phase === "early") {
+          companions += 1;
+          fireRate += 1;
+        } else {
+          companions = Math.floor(companions * gate.value);
+          fireRate = Math.floor(fireRate * gate.value);
+        }
+      } else if (gate.kind === "div") {
+        companions = Math.floor(companions / gate.value);
+        fireRate = Math.floor(fireRate / gate.value);
+      }
+      companions = Math.max(1, Math.min(companions, 99));
+      fireRate = Math.max(1, Math.min(fireRate, 20));
+    }
+
+    function update() {
+      if (gameOver || paused) return;
+
+      frame++;
+      roadOffset = (roadOffset + SCROLL_SPEED) % 40;
+      score += 1;
+
+      const speed = 4;
+      if (keys.left) player.x -= speed;
+      if (keys.right) player.x += speed;
+      player.x = Math.max(PLAYER_R, Math.min(W - PLAYER_R, player.x));
+
+      fireCooldown--;
+      if (fireCooldown <= 0) {
+        fireBullets();
+        fireCooldown = Math.max(4, Math.floor(14 / fireRate));
+      }
+
+      spawnGateTimer--;
+      if (spawnGateTimer <= 0) {
+        spawnGate();
+        spawnGateTimer = nextGateInterval();
+      }
+
+      spawnZombieTimer--;
+      if (spawnZombieTimer <= 0) {
+        spawnZombieWave();
+        spawnZombieTimer = nextZombieInterval();
+      }
+
+      if (getPhase() === "late") {
+        if (bossSpawnTimer <= 0) {
+          spawnZombie("boss");
+          bossSpawnTimer = 450 + Math.random() * 250;
+        } else {
+          bossSpawnTimer--;
+        }
+      }
+
+      if (score >= PHASE_MEGA && !megaBossSpawned) {
+        spawnZombie("mega");
+        megaBossSpawned = true;
+      }
+
+      spawnPitTimer--;
+      if (spawnPitTimer <= 0) {
+        const phase = getPhase();
+        const pitChance = phase === "early" ? 0.35 : phase === "mid" ? 0.55 : 0.7;
+        if (Math.random() < pitChance) spawnPit();
+        spawnPitTimer = nextPitInterval();
+      }
+
+      for (const b of bullets) b.y -= BULLET_SPEED;
+      bullets = bullets.filter((b) => b.y > -10);
+
+      for (const g of gates) g.y += SCROLL_SPEED;
+      gates = gates.filter((g) => g.y < H + 50);
+
+      for (const p of pits) p.y += SCROLL_SPEED;
+      pits = pits.filter((p) => p.y < H + 50);
+
+      for (const z of zombies) {
+        const speed = z.isMega ? 0.45 : z.isBoss ? 0.7 : 0.85;
+        z.y += SCROLL_SPEED * speed;
+      }
+      zombies = zombies.filter((z) => z.y < H + 50);
+
+      for (const g of gates) {
+        if (!g.passed && rectCircleHit(g.x, g.y, g.w, g.h, player.x, player.y, PLAYER_R)) {
+          g.passed = true;
+          applyGate(g);
+        }
+      }
+
+      for (const p of pits) {
+        if (rectCircleHit(p.x, p.y, p.w, p.h, player.x, player.y, PLAYER_R)) {
+          endGame();
+          return;
+        }
+      }
+
+      for (const z of zombies) {
+        if (circleHit(player.x, player.y, PLAYER_R, z.x, z.y, z.r)) {
+          endGame();
+          return;
+        }
+      }
+
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        for (let j = zombies.length - 1; j >= 0; j--) {
+          const z = zombies[j];
+          if (circleHit(b.x, b.y, b.r, z.x, z.y, z.r)) {
+            z.hp--;
+            bullets.splice(i, 1);
+            if (z.hp <= 0) {
+              onEnemyKilled(z);
+              zombies.splice(j, 1);
+            }
+            break;
+          }
+        }
+      }
+
+      updateHud();
+    }
+
+    function drawRoad() {
+      ctx.fillStyle = "#2d3748";
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+      ctx.lineWidth = 1;
+      for (let y = -40 + roadOffset; y < H; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(W / 2, y);
+        ctx.lineTo(W / 2, y + 20);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = "rgba(88, 166, 255, 0.15)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(30, 0);
+      ctx.lineTo(30, H);
+      ctx.moveTo(W - 30, 0);
+      ctx.lineTo(W - 30, H);
+      ctx.stroke();
+    }
+
+    function drawGate(g) {
+      if (g.negative) {
+        ctx.fillStyle = g.passed ? "rgba(248, 81, 73, 0.25)" : "#b62324";
+        ctx.strokeStyle = "#f85149";
+      } else {
+        ctx.fillStyle = g.passed ? "rgba(88, 166, 255, 0.25)" : "#1f6feb";
+        ctx.strokeStyle = "#58a6ff";
+      }
+      ctx.lineWidth = 2;
+      roundRect(g.x, g.y, g.w, g.h, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 18px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(g.label, g.x + g.w / 2, g.y + g.h / 2);
+    }
+
+    function drawZombie(z) {
+      if (z.isMega) {
+        ctx.save();
+        ctx.filter = "brightness(0.85) saturate(1.4)";
+      }
+      drawZombieSprite(z.x, z.y, z.size);
+      if (z.isMega) ctx.restore();
+
+      const barW = z.isMega ? 90 : z.isBoss ? 64 : 30;
+      const barH = z.isMega ? 8 : z.isBoss ? 7 : 4;
+      const ratio = z.hp / z.maxHp;
+      const barY = z.y - z.size / 2 - (z.isMega ? 22 : z.isBoss ? 16 : 8);
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      ctx.fillRect(z.x - barW / 2, barY, barW, barH);
+      ctx.fillStyle = ratio > 0.3 ? "#3fb950" : "#f85149";
+      ctx.fillRect(z.x - barW / 2, barY, barW * ratio, barH);
+
+      ctx.fillStyle = "#fff";
+      ctx.font = z.isMega ? "bold 14px sans-serif" : z.isBoss ? "bold 13px sans-serif" : "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(z.hp), z.x, z.y - 2);
+
+      if (z.isMega) {
+        ctx.fillStyle = "#ff7b72";
+        ctx.font = "bold 12px sans-serif";
+        ctx.fillText("MEGA BOSS", z.x, barY - 10);
+      } else if (z.isBoss) {
+        ctx.fillStyle = "#f85149";
+        ctx.font = "bold 10px sans-serif";
+        ctx.fillText("BOSS", z.x, barY - 8);
+      }
+    }
+
+    function drawPlayer() {
+      const followers = Math.min(companions - 1, 8);
+      for (let i = 0; i < followers; i++) {
+        const angle = (i / followers) * Math.PI * 2 + frame * 0.03;
+        const dist = 22 + (i % 3) * 6;
+        drawAlly(
+          player.x + Math.cos(angle) * dist,
+          player.y + Math.sin(angle) * dist * 0.4 + 10,
+          20
+        );
+      }
+      drawAlly(player.x, player.y, SPRITE_DRAW_W);
+    }
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function draw() {
+      drawRoad();
+
+      for (const p of pits) drawPit(p);
+      for (const g of gates) drawGate(g);
+      for (const z of zombies) drawZombie(z);
+
+      for (const b of bullets) drawBullet(b);
+
+      drawPlayer();
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    resetGame();
+    loop();
+  </script>
+</body>
+</html>

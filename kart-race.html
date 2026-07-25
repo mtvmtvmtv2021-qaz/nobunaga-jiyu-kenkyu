@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RETRO KART GP</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      background:#12101a; min-height:100vh;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      font-family:"Courier New",monospace; color:#eee; overflow:hidden;
+    }
+    #app { display:flex; flex-direction:column; align-items:center; width:100%; max-height:100vh; }
+    h1 { font-size:1rem; margin:6px 0 2px; color:#ffe066; letter-spacing:.15em; text-shadow:2px 2px 0 #602080; }
+    #hud { display:flex; flex-wrap:wrap; gap:12px 20px; font-size:.78rem; margin-bottom:2px; justify-content:center; }
+    #hud strong { color:#ffe066; }
+    #standings { font-size:.7rem; color:#999; margin-bottom:2px; text-align:center; }
+    #canvas-wrap { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; width:100%; overflow:auto; }
+    canvas {
+      border:4px solid #503070; box-shadow:0 0 0 2px #ffe066, 0 6px 20px rgba(0,0,0,.5);
+      image-rendering:pixelated; touch-action:none; cursor:pointer;
+    }
+    #toolbar { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0; justify-content:center; }
+    #toolbar button {
+      background:#2a1848; border:2px solid #503070; color:#ffe066;
+      font-family:inherit; font-size:.8rem; padding:4px 10px; cursor:pointer;
+    }
+    #toolbar button:hover:not(:disabled) { background:#503070; }
+    #toolbar button:disabled { opacity:.35; cursor:default; }
+    .help { font-size:.68rem; color:#776888; margin:4px 0 8px; text-align:center; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <h1>★ RETRO KART GP ★</h1>
+  <div id="hud">
+    <span>速度 <strong id="spd">0</strong></span>
+    <span>路面 <strong id="surf">---</strong></span>
+    <span>ラップ <strong id="lap">0</strong>/3</span>
+    <span>順位 <strong id="rank">-</strong>/4</span>
+    <span id="drift-tag" style="color:#f88;display:none">DRIFT</span>
+  </div>
+  <div id="standings"></div>
+  <div id="canvas-wrap"><canvas id="c" width="1024" height="768"></canvas></div>
+  <div id="toolbar">
+    <button id="btn-start" type="button">▶ スタート</button>
+    <button id="btn-reset" type="button">↺ リセット</button>
+    <button id="btn-zoom-out" type="button">−</button>
+    <span id="zoom-lbl">100%</span>
+    <button id="btn-zoom-in" type="button">＋</button>
+    <button id="btn-fs" type="button">⛶ 全画面</button>
+    <button id="btn-bgm" type="button">🔊 BGM</button>
+  </div>
+  <p class="help">長押し/↑加速　👈👉左右　↓ブレーキ</p>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+// ── 設定 ──
+const W = 1024, H = 768;
+const LAPS = 3;
+const SEG_LEN = 200;
+const ROAD_W = 2000;
+const CAM_H = 1000;
+const CAM_DEPTH = 1 / Math.tan((100 / 2) * Math.PI / 180);
+const DRAW_DIST = 300;
+const RUMBLE = 3;
+
+const MAX_SPD = 12000;
+const ACCEL = 320;
+const BRAKE = 480;
+const FRICTION = 0.985;
+const GRASS_FRI = 0.92;
+const STEER = 0.04;
+const CURVE_F = 0.0003;
+const ROAD_EDGE = 1.0;
+
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+ctx.imageSmoothingEnabled = false;
+
+const spdEl = document.getElementById("spd");
+const surfEl = document.getElementById("surf");
+const lapEl = document.getElementById("lap");
+const rankEl = document.getElementById("rank");
+const standingsEl = document.getElementById("standings");
+const driftTag = document.getElementById("drift-tag");
+
+// ── コース ──
+const segments = [];
+let trackLen = 0;
+
+function addSeg(n, curve) {
+  for (let i = 0; i < n; i++) {
+    segments.push({
+      curve: curve || 0,
+      p1: { world:{}, camera:{}, screen:{} },
+      p2: { world:{}, camera:{}, screen:{} },
+      color: null,
+      startLine: false,
+    });
+  }
+}
+
+function buildTrack() {
+  segments.length = 0;
+  addSeg(30, 0);
+  addSeg(20, 3);
+  addSeg(25, 0);
+  addSeg(22, -3.5);
+  addSeg(20, 0);
+  addSeg(18, 2.5);
+  addSeg(15, 0);
+  addSeg(18, -2.5);
+  addSeg(22, 0);
+  trackLen = segments.length * SEG_LEN;
+  for (let i = 0; i < segments.length; i++) {
+    const a = Math.floor(i / RUMBLE) % 2;
+    segments[i].color = {
+      grass: a ? "#2a8838" : "#247030",
+      road:  a ? "#585a62" : "#4e5058",
+      rumble:a ? "#d83030" : "#f0f0f0",
+      lane:  "#e8c030",
+    };
+    if (i === 0) segments[i].startLine = true;
+  }
+}
+buildTrack();
+
+function segIndex(z) {
+  const n = Math.floor(z / SEG_LEN);
+  return ((n % segments.length) + segments.length) % segments.length;
+}
+function segAt(z) { return segments[segIndex(z)]; }
+
+// ── 投影 ──
+function project(p, camX, camY, camZ) {
+  p.camera.x = (p.world.x || 0) - camX;
+  p.camera.y = (p.world.y || 0) - camY;
+  p.camera.z = (p.world.z || 0) - camZ;
+  if (p.camera.z <= 0) { p.screen.scale = 0; return false; }
+  p.screen.scale = CAM_DEPTH / p.camera.z;
+  p.screen.x = Math.round(W / 2 + p.screen.scale * p.camera.x * W / 2);
+  p.screen.y = Math.round(H / 2 - p.screen.scale * p.camera.y * H / 2);
+  p.screen.w = Math.round(p.screen.scale * ROAD_W * W / 2);
+  return true;
+}
+
+function fillQuad(x1,y1,x2,y2,x3,y3,x4,y4, col) {
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.lineTo(x3,y3); ctx.lineTo(x4,y4);
+  ctx.closePath(); ctx.fill();
+}
+
+// ── カート ──
+function mk(o) {
+  return {
+    name: o.name, isPlayer: !!o.isPlayer,
+    z: o.z, x: o.x || 0, speed: 0, drift: 0,
+    lap: 0, finished: false, rank: 0,
+    lastLapZ: o.z,
+    color: o.color, accent: o.accent || "#fff",
+    speedMod: o.speedMod || 1, skill: o.skill || 1,
+  };
+}
+
+const GRID = [
+  { name:"YOU",  isPlayer:true,  z:0,    x:0,    color:"#e83030", accent:"#fff" },
+  { name:"KUPI", isPlayer:false, z:-600, x:-0.3, color:"#3080e8", accent:"#fe6", speedMod:1.02, skill:0.93 },
+  { name:"YOSI", isPlayer:false, z:-1200,x:0.3,  color:"#30c848", accent:"#fff", speedMod:0.98, skill:0.86 },
+  { name:"PECH", isPlayer:false, z:-1800,x:0,    color:"#f0a020", accent:"#831", speedMod:1.0,  skill:0.90 },
+];
+
+let karts = GRID.map(mk);
+let player = karts[0];
+let rivals = karts.slice(1);
+
+function reloadKarts() {
+  karts = GRID.map(g => mk(g));
+  player = karts[0];
+  rivals = karts.slice(1);
+}
+
+// ── 入力 ──
+const keys = {};
+let touchSteer = 0, touchAccel = false;
+
+document.addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code)) e.preventDefault();
+});
+document.addEventListener("keyup", e => { keys[e.code] = false; });
+
+function getSteer() {
+  if (keys["ArrowLeft"] || keys["KeyA"]) return -1;
+  if (keys["ArrowRight"] || keys["KeyD"]) return 1;
+  return touchSteer;
+}
+function getAccel() { return touchAccel || keys["ArrowUp"] || keys["KeyW"] || keys["Space"]; }
+function getBrake() { return keys["ArrowDown"] || keys["KeyS"]; }
+
+canvas.addEventListener("pointerdown", e => {
+  touchAccel = true;
+  const r = canvas.getBoundingClientRect();
+  touchSteer = (e.clientX - r.left) < r.width / 2 ? -1 : 1;
+  tryStartBgm();
+});
+canvas.addEventListener("pointermove", e => {
+  if (!e.buttons) return;
+  const r = canvas.getBoundingClientRect();
+  touchSteer = (e.clientX - r.left) < r.width / 2 ? -1 : 1;
+});
+canvas.addEventListener("pointerup", () => { touchSteer = 0; touchAccel = false; });
+canvas.addEventListener("pointercancel", () => { touchSteer = 0; touchAccel = false; });
+
+// ── ゲーム状態 ──
+// idle → countdown → racing → done
+let phase = "idle";
+let countEnd = 0;
+let finishOrder = [];
+
+function kartProgress(k) { return k.lap * trackLen + k.z; }
+
+function resetGame() {
+  phase = "idle";
+  countEnd = 0;
+  finishOrder = [];
+  touchSteer = 0;
+  touchAccel = false;
+  reloadKarts();
+  updateStartBtn();
+  updateHud();
+}
+
+function beginRace() {
+  if (phase !== "idle" && phase !== "done") return;
+  reloadKarts();
+  finishOrder = [];
+  phase = "countdown";
+  countEnd = performance.now() + 3000;
+  updateStartBtn();
+}
+
+function updateStartBtn() {
+  document.getElementById("btn-start").disabled = !(phase === "idle" || phase === "done");
+}
+
+document.getElementById("btn-start").addEventListener("click", beginRace);
+document.getElementById("btn-reset").addEventListener("click", resetGame);
+updateStartBtn();
+
+function onGrass(k) { return Math.abs(k.x) > ROAD_EDGE; }
+
+function checkLaps(k) {
+  while (k.z - k.lastLapZ >= trackLen) {
+    k.lastLapZ += trackLen;
+    k.lap++;
+    if (k.lap >= LAPS && !k.finished) {
+      k.finished = true;
+      k.rank = finishOrder.length + 1;
+      finishOrder.push(k);
+    }
+  }
+}
+
+function updateKart(k, isPlayer) {
+  if (phase !== "racing" || k.finished) return;
+
+  const grass = onGrass(k);
+  const maxSpd = (grass ? MAX_SPD * 0.5 : MAX_SPD) * (isPlayer ? 1 : k.speedMod);
+
+  if (isPlayer) {
+    if (getAccel()) k.speed += ACCEL;
+    if (getBrake()) k.speed -= BRAKE;
+  } else {
+    const gap = kartProgress(player) - kartProgress(k);
+    let rub = 1;
+    if (gap > trackLen * 0.06) rub = Math.min(1.25, 1 + gap / trackLen * 0.35);
+    else if (gap < -trackLen * 0.08) rub = Math.max(0.88, 1 + gap / trackLen * 0.2);
+    const seg = segAt(k.z);
+    const target = maxSpd * k.skill * rub * (1 - Math.abs(seg.curve) * 0.03);
+    if (k.speed < target) k.speed += ACCEL * 0.85;
+    else k.speed -= BRAKE * 0.25;
+  }
+
+  k.speed = Math.max(0, Math.min(maxSpd, k.speed));
+
+  const seg = segAt(k.z);
+  k.x -= seg.curve * k.speed * CURVE_F;
+
+  const st = isPlayer ? getSteer() : 0;
+  if (isPlayer && st && k.speed > 300) {
+    k.x += st * STEER * (k.speed / MAX_SPD);
+  } else if (!isPlayer) {
+    const aim = seg.curve > 0.5 ? -0.4 : seg.curve < -0.5 ? 0.4 : 0;
+    k.x += (aim - k.x) * 0.04 * k.skill;
+  }
+
+  k.drift = (isPlayer && st && k.speed > 5000 && !grass) ? Math.min(1, k.drift + 0.08) : Math.max(0, k.drift - 0.06);
+  k.speed *= grass ? GRASS_FRI : FRICTION;
+  k.x = Math.max(-1.6, Math.min(1.6, k.x));
+  k.z += k.speed;
+  checkLaps(k);
+}
+
+function update() {
+  if (phase === "idle" || phase === "done") return;
+
+  if (phase === "countdown") {
+    if (performance.now() >= countEnd) {
+      phase = "racing";
+      player.speed = 3000;
+    }
+    return;
+  }
+
+  updateKart(player, true);
+  for (const r of rivals) updateKart(r, false);
+
+  if (finishOrder.length >= karts.length) {
+    phase = "done";
+    updateStartBtn();
+  }
+}
+
+// ── 描画 ──
+function drawBackground() {
+  const g = ctx.createLinearGradient(0, 0, 0, H * 0.55);
+  g.addColorStop(0, "#4890d0");
+  g.addColorStop(1, "#90caf8");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#ffe066";
+  ctx.beginPath();
+  ctx.arc(W * 0.78, 80, 36, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawRoad() {
+  const pos = Math.max(SEG_LEN * 2, player.z);
+  const base = Math.floor(pos / SEG_LEN);
+  const pct = (pos % SEG_LEN) / SEG_LEN;
+
+  let maxY = H;
+  let x = 0;
+  let dx = -(pct * segments[base % segments.length].curve);
+
+  for (let n = 0; n < DRAW_DIST; n++) {
+    const seg = segments[(base + n) % segments.length];
+    const wz1 = n * SEG_LEN;
+    const wz2 = (n + 1) * SEG_LEN;
+
+    x += dx;
+    dx += seg.curve;
+
+    seg.p1.world = { x, y: 0, z: wz1 };
+    seg.p2.world = { x: x + dx, y: 0, z: wz2 };
+
+    const camX = player.x * ROAD_W + x;
+    const camZ = pos - wz1;
+    if (!project(seg.p1, camX, CAM_H, camZ)) continue;
+    if (!project(seg.p2, camX, CAM_H, pos - wz2)) continue;
+
+    const x1 = seg.p1.screen.x, y1 = seg.p1.screen.y, w1 = seg.p1.screen.w;
+    const x2 = seg.p2.screen.x, y2 = seg.p2.screen.y, w2 = seg.p2.screen.w;
+    if (y2 >= maxY) continue;
+    maxY = y2;
+
+    ctx.fillStyle = seg.color.grass;
+    ctx.fillRect(0, y2, W, y1 - y2 + 1);
+
+    const r1 = x1 - w1, r2 = x2 - w2;
+    const l1 = x1 + w1, l2 = x2 + w2;
+    const rw1 = w1 * 0.12, rw2 = w2 * 0.12;
+
+    fillQuad(r1,y1, r1-rw1,y1, r2-rw2,y2, r2,y2, seg.color.rumble);
+    fillQuad(l1,y1, l1+rw1,y1, l2+rw2,y2, l2,y2, seg.color.rumble);
+    fillQuad(r1,y1, l1,y1, l2,y2, r2,y2, seg.color.road);
+
+    if ((base + n) % 8 === 0) {
+      const lw1 = w1 * 0.02, lw2 = w2 * 0.02;
+      fillQuad(x1-lw1,y1, x1+lw1,y1, x2+lw2,y2, x2-lw2,y2, seg.color.lane);
+    }
+    if (seg.startLine && n < 6) {
+      fillQuad(r1+rw1,y1, l1-rw1,y1, l2-rw2,y2, r2+rw2,y2, (n % 2 ? "#111" : "#fff"));
+    }
+  }
+}
+
+function roadCurveOffset(relZ) {
+  const pos = Math.max(SEG_LEN * 2, player.z);
+  const base = Math.floor(pos / SEG_LEN);
+  const pct = (pos % SEG_LEN) / SEG_LEN;
+  let x = 0, dx = -(pct * segments[base % segments.length].curve);
+  const steps = Math.min(DRAW_DIST, Math.floor(relZ / SEG_LEN));
+  for (let n = 0; n < steps; n++) {
+    x += dx;
+    dx += segments[(base + n) % segments.length].curve;
+  }
+  return x;
+}
+
+function drawCar(k, sx, sy, scale, big) {
+  const u = Math.max(2, Math.round(3 * scale));
+  const pal = { B: k.color, A: k.accent, K: "#111" };
+  const spr = big
+    ? ["....KKKK....","...KBBBBK...","..KBBBBBBK..",".KBBBAABBBK.","KBBBAABBBBK","KBBBBBBBBBK",".KKKKKKKKKK."]
+    : ["..KK..",".KBBK.","KBBAK","KKKKKK"];
+  const cols = spr[0].length, rows = spr.length;
+  const ox = sx - cols * u / 2, oy = sy - rows * u;
+  ctx.save();
+  if (k.drift > 0.2) {
+    ctx.translate(sx, sy);
+    ctx.rotate(k.x * 0.12 * k.drift);
+    ctx.translate(-sx, -sy);
+  }
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      if (spr[r][c] === ".") continue;
+      ctx.fillStyle = pal[spr[r][c]] || k.color;
+      ctx.fillRect(ox + c * u, oy + r * u, u, u);
+    }
+  ctx.fillStyle = "#f44";
+  ctx.fillRect(ox + cols * u / 2 - u, oy + rows * u - u * 2, u * 2, u);
+  ctx.restore();
+  if (!big) {
+    ctx.fillStyle = "#eee";
+    ctx.font = `bold ${Math.max(8, u * 2)}px monospace`;
+    ctx.textAlign = "center";
+    ctx.fillText(k.name, sx, oy - 2);
+  }
+}
+
+function drawRivals() {
+  const list = [];
+  for (const r of rivals) {
+    let dz = r.z - player.z;
+    while (dz < -trackLen / 2) dz += trackLen;
+    while (dz > trackLen / 2) dz -= trackLen;
+    if (dz < SEG_LEN * 0.5 || dz > DRAW_DIST * SEG_LEN) continue;
+    list.push({ k: r, dz, rx: r.x - player.x });
+  }
+  list.sort((a, b) => b.dz - a.dz);
+  const pos = Math.max(SEG_LEN * 2, player.z);
+
+  for (const item of list) {
+    const curveX = roadCurveOffset(item.dz);
+    const wx = curveX + item.rx * ROAD_W;
+    const p = { world: { x: wx, y: 0, z: item.dz }, camera: {}, screen: {} };
+    if (!project(p, player.x * ROAD_W + curveX, CAM_H, pos - item.dz)) continue;
+    const sc = Math.max(0.35, Math.min(1.6, p.screen.scale * W * 0.001));
+    drawCar(item.k, p.screen.x, p.screen.y, sc, false);
+  }
+}
+
+function drawPlayerCar() {
+  const px = W / 2 + player.x * 65 + player.drift * player.x * 20;
+  drawCar(player, px, H - 72, 2.3, true);
+}
+
+function drawUiOverlay() {
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  if (phase === "idle") {
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#ffe066";
+    ctx.font = "bold 36px monospace";
+    ctx.fillText("▶ スタートボタンを押して！", W / 2, H / 2 - 20);
+    ctx.font = "18px monospace";
+    ctx.fillStyle = "#ccc";
+    ctx.fillText("または Enter キー", W / 2, H / 2 + 24);
+  }
+
+  if (phase === "countdown") {
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.fillRect(0, 0, W, H);
+    const left = Math.max(0, countEnd - performance.now());
+    const num = Math.ceil(left / 1000);
+    ctx.fillStyle = "#ffe066";
+    ctx.font = "bold 88px monospace";
+    ctx.fillText(num > 0 ? String(num) : "GO!", W / 2, H / 2);
+  }
+
+  if (phase === "done" && player.finished) {
+    ctx.fillStyle = "rgba(0,0,0,0.65)";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = player.rank === 1 ? "#ffe066" : "#eee";
+    ctx.font = "bold 34px monospace";
+    ctx.fillText(player.rank === 1 ? "★ 1st WIN! ★" : `${player.rank}位 FINISH`, W / 2, H / 2 - 28);
+    ctx.font = "16px monospace";
+    ctx.fillStyle = "#bbb";
+    finishOrder.forEach((k, i) => ctx.fillText(`${i + 1}. ${k.name}`, W / 2, H / 2 + 16 + i * 22));
+  }
+
+  if (phase === "racing" && !player.finished) {
+    ctx.globalAlpha = 0.1;
+    ctx.fillStyle = "#58f";
+    ctx.fillRect(0, H - 100, W / 2, 100);
+    ctx.fillStyle = "#f58";
+    ctx.fillRect(W / 2, H - 100, W / 2, 100);
+    ctx.globalAlpha = 1;
+    ctx.font = "bold 16px monospace";
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    ctx.fillText("← 左", W / 4, H - 16);
+    ctx.fillText("右 →", W * 3 / 4, H - 16);
+    ctx.fillText("長押しで加速", W / 2, H - 88);
+  }
+}
+
+function updateHud() {
+  spdEl.textContent = Math.round(player.speed / 55);
+  surfEl.textContent = onGrass(player) ? "GRASS" : "ROAD";
+  surfEl.style.color = onGrass(player) ? "#6b6" : "#ccc";
+  lapEl.textContent = Math.min(player.lap, LAPS);
+  driftTag.style.display = player.drift > 0.25 ? "" : "none";
+
+  const sorted = [...karts].sort((a, b) => {
+    if (a.finished && b.finished) return a.rank - b.rank;
+    if (a.finished) return -1;
+    if (b.finished) return 1;
+    return kartProgress(b) - kartProgress(a);
+  });
+  rankEl.textContent = player.finished ? player.rank : (sorted.indexOf(player) + 1);
+  standingsEl.textContent = sorted.map((k, i) => {
+    const mark = k.isPlayer ? "▶" : " ";
+    const ls = k.finished ? "GOAL" : `${Math.min(k.lap, LAPS)}/${LAPS}`;
+    return `${mark}${i + 1}.${k.name} L${ls}`;
+  }).join("  ");
+}
+
+function render() {
+  drawBackground();
+  drawRoad();
+  drawRivals();
+  drawPlayerCar();
+  drawUiOverlay();
+  updateHud();
+}
+
+// Enter でもスタート
+document.addEventListener("keydown", e => {
+  if (e.code === "Enter" && (phase === "idle" || phase === "done")) beginRace();
+});
+
+// ── BGM ──
+let audioCtx = null, audioGain = null, bgmPlaying = false, bgmMuted = false;
+
+function tryStartBgm() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    audioGain = audioCtx.createGain();
+    audioGain.gain.value = 0.15;
+    audioGain.connect(audioCtx.destination);
+  }
+  audioCtx.resume();
+  if (bgmPlaying) return;
+  bgmPlaying = true;
+  const notes = [659,784,659,523,587,659,587,494,523,659,784,659,784,880,784,659];
+  let i = 0, t = audioCtx.currentTime + 0.1;
+  function sched() {
+    if (!bgmPlaying) return;
+    const beat = 0.16;
+    while (t < audioCtx.currentTime + 0.3) {
+      if (!bgmMuted && notes[i % notes.length]) {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = "square"; o.frequency.value = notes[i % notes.length];
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.05, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, t + beat);
+        o.connect(g); g.connect(audioGain);
+        o.start(t); o.stop(t + beat + 0.02);
+      }
+      t += beat; i++;
+    }
+    setTimeout(sched, 100);
+  }
+  sched();
+}
+
+document.getElementById("btn-bgm").addEventListener("click", () => {
+  tryStartBgm();
+  bgmMuted = !bgmMuted;
+  if (audioGain) audioGain.gain.value = bgmMuted ? 0 : 0.15;
+  document.getElementById("btn-bgm").textContent = bgmMuted ? "🔇 BGM" : "🔊 BGM";
+});
+
+// ── ズーム ──
+const ZOOMS = [0.75, 1, 1.25, 1.5, 2];
+let zoomI = 1;
+function fitCanvas() {
+  const wrap = document.getElementById("canvas-wrap");
+  const uiH = document.getElementById("app").offsetHeight - wrap.offsetHeight;
+  const fit = Math.min((innerWidth - 16) / W, (innerHeight - uiH - 8) / H, 2);
+  const s = fit * ZOOMS[zoomI];
+  canvas.style.width = Math.round(W * s) + "px";
+  canvas.style.height = Math.round(H * s) + "px";
+  document.getElementById("zoom-lbl").textContent = Math.round(ZOOMS[zoomI] * 100) + "%";
+}
+document.getElementById("btn-zoom-in").addEventListener("click", () => { if (zoomI < ZOOMS.length-1) { zoomI++; fitCanvas(); } });
+document.getElementById("btn-zoom-out").addEventListener("click", () => { if (zoomI > 0) { zoomI--; fitCanvas(); } });
+document.getElementById("btn-fs").addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.body.requestFullscreen();
+});
+window.addEventListener("resize", fitCanvas);
+fitCanvas();
+
+// ── メインループ ──
+function loop() {
+  update();
+  render();
+  requestAnimationFrame(loop);
+}
+loop();
+
+})();
+</script>
+</body>
+</html>

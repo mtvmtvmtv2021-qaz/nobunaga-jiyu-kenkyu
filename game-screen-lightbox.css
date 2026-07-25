@@ -1,0 +1,178 @@
+/* ゲーム画面をプレイ中でも拡大表示 */
+.game-zoom {
+  position: relative;
+}
+
+.game-zoom-toggle {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 30;
+  padding: 6px 12px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: bold;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  transition: background 0.2s, transform 0.15s;
+}
+
+.game-zoom-toggle:hover {
+  background: rgba(52, 152, 219, 0.92);
+  transform: scale(1.04);
+}
+
+.game-zoom-toggle:active {
+  transform: scale(0.97);
+}
+
+.game-zoom-hint {
+  display: block;
+  text-align: center;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.85);
+  margin: 0 0 10px;
+  letter-spacing: 0.06em;
+  font-weight: bold;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.game-screen-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.88);
+  z-index: 9997;
+  animation: gameScreenFadeIn 0.25s ease;
+  pointer-events: none;
+}
+
+.game-screen-close {
+  position: fixed;
+  top: 16px;
+  right: 20px;
+  width: 44px;
+  height: 44px;
+  background: rgba(30, 30, 30, 0.92);
+  border: 2px solid #fff;
+  color: #fff;
+  border-radius: 50%;
+  font-size: 1.5rem;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1;
+  z-index: 10001;
+}
+
+.game-screen-close:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.game-zoom-active {
+  position: fixed !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  z-index: 9999 !important;
+  max-width: min(96vw, 1200px);
+  max-height: 92vh;
+  overflow: auto;
+  margin: 0 !important;
+  animation: gameScreenZoomIn 0.3s ease;
+}
+
+.game-zoom-active .game-zoom-toggle {
+  top: 10px;
+  left: 10px;
+  right: auto;
+}
+
+body.game-zoom-open {
+  overflow: hidden;
+}
+
+/* 桃鉄：操作パネル＋ボード */
+.game-play-area.game-zoom-active .control-panel {
+  margin-bottom: 12px;
+}
+
+.game-zoom-active .board-grid {
+  max-width: min(94vw, 1080px);
+  grid-template-rows: repeat(7, minmax(68px, 1fr));
+  gap: 7px;
+}
+
+.game-zoom-active .cell {
+  min-height: 68px;
+}
+
+.game-zoom-active .cell-station {
+  font-size: 0.72rem;
+}
+
+.game-zoom-active .cell-name {
+  font-size: 0.78rem;
+}
+
+.game-zoom-active .cell-sub {
+  font-size: 0.62rem;
+}
+
+.game-zoom-active .cell-icon {
+  font-size: 0.95rem;
+}
+
+.game-zoom-active .player-token {
+  width: 28px;
+  height: 28px;
+  font-size: 0.85rem;
+}
+
+/* キャンバスゲーム拡大時 */
+.game-zoom-active.game-wrapper {
+  width: min(96vw, 980px);
+  padding: 20px 24px 24px;
+}
+
+.game-zoom-active canvas {
+  width: min(94vw, 960px) !important;
+  height: auto !important;
+}
+
+.game-zoom-active .game-zoom-hint {
+  display: none;
+}
+
+@keyframes gameScreenFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes gameScreenZoomIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.92) !important;
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .game-zoom-toggle {
+    font-size: 0.7rem;
+    padding: 5px 10px;
+  }
+
+  .game-zoom-active .board-grid {
+    grid-template-rows: repeat(7, minmax(56px, 1fr));
+  }
+
+  .game-zoom-active .cell {
+    min-height: 56px;
+  }
+}

@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<!-- relations.html：信長に関係のある人物の相関図ページ -->
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>信長の人物相関図</title>
+
+  <link rel="stylesheet" href="assets/photo-lightbox.css">
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background:
+        linear-gradient(180deg, rgba(212, 175, 55, 0.08) 0%, transparent 30%, transparent 70%, rgba(212, 175, 55, 0.08) 100%),
+        #0a0a0a;
+      color: #f5f0e6;
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", "游明朝", "MS PMincho", serif;
+      line-height: 1.8;
+    }
+
+    #scrollBar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 4px;
+      width: 0%;
+      background: linear-gradient(90deg, #b8860b, #f5e6a3, #d4af37);
+      z-index: 1000;
+      transition: width 0.1s;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    header {
+      padding: 36px 20px;
+      text-align: center;
+      border-bottom: 2px solid transparent;
+      border-image: linear-gradient(90deg, transparent, #d4af37, #f5e6a3, #d4af37, transparent) 1;
+      margin-bottom: 32px;
+    }
+
+    h1 {
+      font-size: clamp(1.6rem, 5vw, 2.4rem);
+      background: linear-gradient(135deg, #f5e6a3, #d4af37, #b8860b, #f5e6a3);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: titleShine 4s linear infinite;
+    }
+
+    @keyframes titleShine {
+      to { background-position: 200% center; }
+    }
+
+    .subtitle {
+      color: #c9b896;
+      margin-top: 8px;
+      letter-spacing: 0.12em;
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 24px;
+      color: #d4af37;
+      text-decoration: none;
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      padding: 8px 16px;
+      border-radius: 6px;
+      transition: background 0.2s, transform 0.2s;
+    }
+
+    .back-link:hover {
+      background: rgba(212, 175, 55, 0.12);
+      transform: translateY(-2px);
+    }
+
+    .intro {
+      background: rgba(30, 30, 30, 0.6);
+      border-left: 4px solid #d4af37;
+      border-radius: 0 8px 8px 0;
+      padding: 20px 24px;
+      margin-bottom: 28px;
+      color: #d4cfc0;
+    }
+
+    .intro strong {
+      color: #f5e6a3;
+    }
+
+    /* 凡例（色の意味） */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 20px;
+      justify-content: center;
+      margin-bottom: 28px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: #c9b896;
+    }
+
+    .legend-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .legend-dot.family { background: #f5c842; box-shadow: 0 0 8px rgba(245, 200, 66, 0.5); }
+    .legend-dot.ally { background: #5cb88a; box-shadow: 0 0 8px rgba(92, 184, 138, 0.5); }
+    .legend-dot.enemy { background: #c94a4a; box-shadow: 0 0 8px rgba(201, 74, 74, 0.5); }
+    .legend-dot.other { background: #9b8ec4; box-shadow: 0 0 8px rgba(155, 142, 196, 0.5); }
+
+    /*
+      相関図エリア
+      position: relative → 中の SVG を絶対配置できる
+    */
+    .diagram-area {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(100px, 1fr) auto minmax(100px, 1fr);
+      grid-template-rows: auto auto auto;
+      grid-template-areas:
+        "area-top    area-top    area-top"
+        "area-left   area-center area-right"
+        "area-bottom area-bottom area-bottom";
+      gap: 24px 20px;
+      padding: 24px 12px;
+      margin-bottom: 32px;
+      min-height: 680px;
+      align-items: center;
+      justify-items: center;
+    }
+
+    /*
+      ドット絵風の似顔絵
+      image-rendering: pixelated → 拡大してもドットがくっきり見える
+    */
+    .pixel-portrait {
+      display: block;
+      margin: 6px auto;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      border-radius: 4px;
+      background: #141018;
+    }
+
+    .pixel-portrait.size-sm {
+      width: 48px;
+      height: 56px;
+    }
+
+    .pixel-portrait.size-md {
+      width: 56px;
+      height: 65px;
+    }
+
+    .pixel-portrait.size-lg {
+      width: 72px;
+      height: 84px;
+    }
+
+    .pixel-portrait.size-center {
+      width: 60px;
+      height: 70px;
+    }
+
+    /* PNG のドット絵を枠内に収める */
+    .pixel-portrait.portrait-full {
+      object-fit: cover;
+      object-position: center 20%;
+    }
+
+    .pixel-portrait.portrait-nobunaga {
+      object-position: center 38%;
+    }
+
+    /* 人物同士を結ぶ線（SVG） */
+    .diagram-lines {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .diagram-lines line {
+      stroke: rgba(212, 175, 55, 0.35);
+      stroke-width: 2;
+      stroke-dasharray: 6 4;
+    }
+
+    /* 中央の信長（グリッド中央に固定、周囲カードと重ならない） */
+    .center-node {
+      grid-area: area-center;
+      position: relative;
+      z-index: 3;
+      width: 128px;
+      padding: 10px 8px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      text-align: center;
+      background: linear-gradient(145deg, #2a2010, #1a1508);
+      border: 3px solid #d4af37;
+      border-radius: 14px;
+      box-shadow:
+        0 0 30px rgba(212, 175, 55, 0.35),
+        inset 0 0 20px rgba(212, 175, 55, 0.1);
+      animation: centerPulse 3s ease-in-out infinite;
+    }
+
+    @keyframes centerPulse {
+      0%, 100% { box-shadow: 0 0 30px rgba(212, 175, 55, 0.35), inset 0 0 20px rgba(212, 175, 55, 0.1); }
+      50% { box-shadow: 0 0 45px rgba(212, 175, 55, 0.55), inset 0 0 25px rgba(212, 175, 55, 0.15); }
+    }
+
+    .center-node .name {
+      font-size: 1rem;
+      font-weight: bold;
+      color: #f5e6a3;
+      line-height: 1.2;
+    }
+
+    .center-node .pixel-portrait {
+      margin: 2px 0;
+    }
+
+    .center-node .label {
+      font-size: 0.7rem;
+      color: #c9b896;
+      margin-top: 0;
+    }
+
+    /* 4方向のグループ（グリッド各エリアに配置） */
+    .group {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .group-top {
+      grid-area: area-top;
+      width: 100%;
+      max-width: 520px;
+    }
+
+    .group-left {
+      grid-area: area-left;
+      max-width: 118px;
+      align-self: center;
+    }
+
+    .group-right {
+      grid-area: area-right;
+      max-width: 118px;
+      align-self: center;
+    }
+
+    .group-bottom {
+      grid-area: area-bottom;
+      width: 100%;
+      max-width: 420px;
+    }
+
+    .group-title {
+      width: 100%;
+      text-align: center;
+      font-size: 0.85rem;
+      font-weight: bold;
+      letter-spacing: 0.15em;
+      margin-bottom: 4px;
+    }
+
+    .group-top .group-title { color: #f5c842; }
+    .group-left .group-title { color: #c94a4a; }
+    .group-right .group-title { color: #5cb88a; }
+    .group-bottom .group-title { color: #9b8ec4; }
+
+    /* 人物カード（クリックで詳細表示） */
+    .person-card {
+      background: rgba(25, 25, 25, 0.9);
+      border: 2px solid rgba(212, 175, 55, 0.35);
+      border-radius: 8px;
+      padding: 8px 8px 6px;
+      cursor: pointer;
+      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+      text-align: center;
+      width: 108px;
+      flex: 0 0 auto;
+    }
+
+    .person-card:hover,
+    .person-card.active {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .person-card.family { border-color: rgba(245, 200, 66, 0.6); }
+    .person-card.family:hover,
+    .person-card.family.active { border-color: #f5c842; box-shadow: 0 0 16px rgba(245, 200, 66, 0.3); }
+
+    .person-card.ally { border-color: rgba(92, 184, 138, 0.6); }
+    .person-card.ally:hover,
+    .person-card.ally.active { border-color: #5cb88a; box-shadow: 0 0 16px rgba(92, 184, 138, 0.3); }
+
+    .person-card.enemy { border-color: rgba(201, 74, 74, 0.6); }
+    .person-card.enemy:hover,
+    .person-card.enemy.active { border-color: #c94a4a; box-shadow: 0 0 16px rgba(201, 74, 74, 0.3); }
+
+    .person-card.other { border-color: rgba(155, 142, 196, 0.6); }
+    .person-card.other:hover,
+    .person-card.other.active { border-color: #9b8ec4; box-shadow: 0 0 16px rgba(155, 142, 196, 0.3); }
+
+    .person-card .name {
+      font-size: 0.82rem;
+      color: #f5f0e6;
+      font-weight: bold;
+      line-height: 1.25;
+    }
+
+    .person-card .pixel-portrait.size-sm {
+      width: 44px;
+      height: 51px;
+      margin: 4px auto;
+    }
+
+    .person-card .relation {
+      font-size: 0.68rem;
+      color: #a89878;
+      margin-top: 2px;
+    }
+
+    .detail-panel .detail-header {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      margin-bottom: 14px;
+    }
+
+    .detail-panel .detail-header-text h2 {
+      margin-bottom: 0;
+    }
+
+    /* 詳細パネル */
+    .detail-panel {
+      background: rgba(30, 30, 30, 0.85);
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      border-radius: 10px;
+      padding: 24px 28px;
+      margin-bottom: 32px;
+      min-height: 120px;
+      transition: opacity 0.3s;
+    }
+
+    .detail-panel.empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #8a8070;
+      font-style: italic;
+    }
+
+    .detail-panel h2 {
+      color: #f5e6a3;
+      font-size: 1.35rem;
+      margin-bottom: 6px;
+    }
+
+    .detail-panel .detail-tag {
+      display: inline-block;
+      font-size: 0.78rem;
+      padding: 3px 10px;
+      border-radius: 20px;
+      margin-bottom: 12px;
+    }
+
+    .detail-tag.family { background: rgba(245, 200, 66, 0.2); color: #f5c842; }
+    .detail-tag.ally { background: rgba(92, 184, 138, 0.2); color: #5cb88a; }
+    .detail-tag.enemy { background: rgba(201, 74, 74, 0.2); color: #e07070; }
+    .detail-tag.other { background: rgba(155, 142, 196, 0.2); color: #b8aae0; }
+
+    .detail-panel p {
+      color: #d4cfc0;
+      font-size: 0.95rem;
+    }
+
+    /* 一覧表（スマホでも見やすい補助） */
+    .list-section h2 {
+      color: #f5e6a3;
+      font-size: 1.3rem;
+      margin-bottom: 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(212, 175, 55, 0.3);
+    }
+
+    .person-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+      margin-bottom: 40px;
+    }
+
+    .list-card {
+      background: rgba(25, 25, 25, 0.7);
+      border-radius: 8px;
+      padding: 16px;
+      border-left: 4px solid #d4af37;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    .list-card:hover { transform: translateX(6px); }
+    .list-card.family { border-left-color: #f5c842; }
+    .list-card.ally { border-left-color: #5cb88a; }
+    .list-card.enemy { border-left-color: #c94a4a; }
+    .list-card.other { border-left-color: #9b8ec4; }
+
+    .list-card h3 {
+      color: #f5e6a3;
+      font-size: 1rem;
+      margin-bottom: 2px;
+    }
+
+    .list-card .pixel-portrait {
+      margin: 8px 0 6px;
+    }
+
+    .list-card .list-relation {
+      font-size: 0.8rem;
+      color: #a89878;
+      margin-bottom: 8px;
+    }
+
+    .list-card p {
+      font-size: 0.88rem;
+      color: #b8b0a0;
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    footer {
+      text-align: center;
+      padding: 32px 0;
+      color: #6a6050;
+      font-size: 0.85rem;
+      border-top: 1px solid rgba(212, 175, 55, 0.15);
+    }
+
+    footer a {
+      color: #d4af37;
+      text-decoration: none;
+    }
+
+    /* スマホ：相関図を縦並びに切り替え */
+    @media (max-width: 700px) {
+      .diagram-area {
+        min-height: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+        padding: 16px 8px;
+      }
+
+      .diagram-lines {
+        display: none;
+      }
+
+      .center-node {
+        width: 128px;
+        order: -1;
+      }
+
+      .group {
+        width: 100%;
+        max-width: 100%;
+      }
+
+      .group-left,
+      .group-right {
+        max-width: 100%;
+        flex-direction: row;
+      }
+
+      .person-card {
+        width: calc(50% - 6px);
+        max-width: 120px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="scrollBar"></div>
+
+  <div class="container">
+
+    <a href="index.html" class="back-link reveal">← トップページに戻る</a>
+
+    <header class="reveal">
+      <h1>信長の人物相関図</h1>
+      <p class="subtitle">— 家族・家臣・敵・その他 —</p>
+    </header>
+
+    <p class="intro reveal">
+      織田信長のまわりには、<strong>家族</strong>、<strong>家臣や味方</strong>、
+      <strong>敵</strong>、<strong>その他の関係者</strong>がいました。
+      下の相関図では、信長を中心に人物同士のつながりを色分けして示しています。
+      <strong>人物の名前をクリック</strong>すると、詳しい説明が表示されます。
+      各人物の名前の下には、<strong>ドット絵風の似顔絵</strong>を載せています。
+    </p>
+
+    <!-- 凡例：色が何を意味するか -->
+    <div class="legend reveal">
+      <span class="legend-item"><span class="legend-dot family"></span>家族</span>
+      <span class="legend-item"><span class="legend-dot ally"></span>家臣・味方</span>
+      <span class="legend-item"><span class="legend-dot enemy"></span>敵</span>
+      <span class="legend-item"><span class="legend-dot other"></span>その他</span>
+    </div>
+
+    <!-- ===== 相関図（ビジュアル） ===== -->
+    <div class="diagram-area reveal" id="diagramArea">
+      <!-- SVG：JavaScript で信長から各人物へ線を引く -->
+      <svg class="diagram-lines" id="diagramLines"></svg>
+
+      <!-- 中央：織田信長 -->
+      <div class="center-node" id="centerNode">
+        <div class="name">織田信長</div>
+        <img
+          src="assets/portraits/nobunaga.png"
+          alt="織田信長のドット絵似顔絵"
+          class="pixel-portrait size-center portrait-full portrait-nobunaga photo-zoom"
+          data-caption="織田信長"
+          width="60"
+          height="70"
+        >
+        <div class="label">1550s–1582</div>
+      </div>
+
+      <!-- 上：家族 -->
+      <div class="group group-top" id="groupFamily">
+        <div class="group-title">家 族</div>
+      </div>
+
+      <!-- 左：敵 -->
+      <div class="group group-left" id="groupEnemy">
+        <div class="group-title">敵</div>
+      </div>
+
+      <!-- 右：家臣・味方 -->
+      <div class="group group-right" id="groupAlly">
+        <div class="group-title">家臣・味方</div>
+      </div>
+
+      <!-- 下：その他 -->
+      <div class="group group-bottom" id="groupOther">
+        <div class="group-title">その他</div>
+      </div>
+    </div>
+
+    <!-- クリックした人物の詳細 -->
+    <div class="detail-panel empty reveal" id="detailPanel">
+      人物カードをクリックすると、ここに説明が表示されます
+    </div>
+
+    <!-- ===== 人物一覧（読みやすいリスト） ===== -->
+    <section class="list-section reveal">
+      <h2>人物一覧</h2>
+      <div class="person-list" id="personList"></div>
+    </section>
+
+    <footer>
+      <p><a href="index.html">歴史紹介ページ</a> ｜ <a href="nobunaga.html">信長の詳細</a></p>
+      <p>小学6年生 夏休み自由研究 &copy; 2026</p>
+    </footer>
+
+  </div>
+
+  <script>
+    /*
+      ========================================
+      人物データ（相関図の元になる情報）
+      ========================================
+      category → 色分けの種類（family / ally / enemy / other）
+      relation → 信長との関係（短く）
+      text     → 詳しい説明文
+    */
+    const people = [
+      {
+        id: "nobuhide",
+        name: "織田信秀",
+        category: "family",
+        relation: "父",
+        text: "尾張国（現在の愛知県あたり）の大名で、信長の父。信秀の代から織田家は勢力を伸ばし、信長はその家督を継いだ。"
+      },
+      {
+        id: "nobutada",
+        name: "織田信忠",
+        category: "family",
+        relation: "嫡男（長男）",
+        text: "信長の正室・濃姫との間の長男。二条城の守将だったが、1582年の本能寺の変のあと、明智光秀の攻撃を受けて殉死（ちゅうし＝命を捧げて死ぬ）した。"
+      },
+      {
+        id: "odani",
+        name: "お市の方",
+        category: "family",
+        relation: "姉",
+        text: "信長の姉。浅井長政の正室。浅井家と織田家が敵対したあと、小谷城で長政とともに最期を迎えたと伝えられる。"
+      },
+      {
+        id: "ranmaru",
+        name: "森蘭丸",
+        category: "family",
+        relation: "小姓（側近）",
+        text: "信長のそばで仕えた若い侍。本能寺の変のとき、信長とともに炎の中で最期を迎えたとされる。"
+      },
+      {
+        id: "hideyoshi",
+        name: "羽柴秀吉",
+        category: "ally",
+        relation: "家臣 → 豊臣秀吉",
+        text: "信長の家臣。中国地方の攻略などで活躍。本能寺の変のあと「山崎の戦い」で明智光秀を破り、のちに天下人（全国の支配者）になった。"
+      },
+      {
+        id: "ieyasu",
+        name: "徳川家康",
+        category: "ally",
+        relation: "同盟・家臣",
+        text: "三河国（愛知県・静岡県あたり）の大名。信長とは同盟関係にあり、長篠の戦いなどで協力。信長の死後、江戸幕府を開いた。"
+      },
+      {
+        id: "katsuie",
+        name: "柴田勝家",
+        category: "ally",
+        relation: "筆頭家老",
+        text: "信長の古参の家臣で、織田家の重臣。北陸方面の攻略を任されたが、信長死後の「清洲会議」で秀吉と対立した。"
+      },
+      {
+        id: "toshiie",
+        name: "前田利家",
+        category: "ally",
+        relation: "家臣",
+        text: "信長の側近として知られる武将。柴田勝家や羽柴秀吉とともに、信長のもとで戦った。"
+      },
+      {
+        id: "mitsuhide",
+        name: "明智光秀",
+        category: "ally",
+        relation: "家臣 → 本能寺の変",
+        text: "信長の家臣で、丹波・近江方面を任された。1582年、京都の本能寺で信長に謀反を起こし、信長はこの事件で命を落とした。"
+      },
+      {
+        id: "yoshimoto",
+        name: "今川義元",
+        category: "enemy",
+        relation: "桶狭間の敵",
+        text: "駿河国（静岡県）の大名。尾張侵攻の途中、1560年の桶狭間の戦いで信長の奇襲を受け、討たれた。"
+      },
+      {
+        id: "katsuyori",
+        name: "武田勝頼",
+        category: "enemy",
+        relation: "長篠の敵",
+        text: "武田信玄の子。1575年の長篠の戦いで、信長・家康連合軍と戦い、鉄砲の三段斉射によって大敗を喫した。"
+      },
+      {
+        id: "kenshin",
+        name: "上杉謙信",
+        category: "enemy",
+        relation: "越後のライバル",
+        text: "越後国（新潟県）の大名。「軍神」と呼ばれ、信長とは直接大きな戦いをしなかったが、同時代を生きた強力な武将として知られる。"
+      },
+      {
+        id: "nagamasa",
+        name: "浅井長政",
+        category: "enemy",
+        relation: "義弟 → 後に敵",
+        text: "信長の姉・お市の方の夫。最初は信長と同盟していたが、朝倉家を助けたことをきっかけに敵対。1573年に小谷城で破れ、最期を迎えた。"
+      },
+      {
+        id: "yoshikage",
+        name: "朝倉義景",
+        category: "enemy",
+        relation: "越前の敵",
+        text: "越前国（福井県）の大名。浅井長政と同盟し、信長と戦った。1573年に比叡山延暦寺との関係から信長と全面対立し、滅亡した。"
+      },
+      {
+        id: "yoshiaki",
+        name: "足利義昭",
+        category: "other",
+        relation: "将軍",
+        text: "室町幕府の将軍。信長に擁立されたが、のちに信長と対立。1573年に信長によって追放され、室町幕府は事実上終わった。"
+      },
+      {
+        id: "rikkyu",
+        name: "千利休",
+        category: "other",
+        relation: "茶の湯の大家",
+        text: "「茶の湯」（茶道）の大成者。信長のもとで茶頭（さどう＝茶道の責任者）として仕え、信長死後は秀吉に仕えた。"
+      },
+      {
+        id: "frois",
+        name: "ルイス・フロイス",
+        category: "other",
+        relation: "宣教師",
+        text: "ポルトガル人のイエズス会宣教師。信長と会ったことがあり、日本の様子をヨーロッパに伝えた記録を残している。"
+      }
+    ];
+
+    const categoryLabels = {
+      family: "家族",
+      ally: "家臣・味方",
+      enemy: "敵",
+      other: "その他"
+    };
+
+    const groupMap = {
+      family: document.getElementById("groupFamily"),
+      ally: document.getElementById("groupAlly"),
+      enemy: document.getElementById("groupEnemy"),
+      other: document.getElementById("groupOther")
+    };
+
+    const detailPanel = document.getElementById("detailPanel");
+    const personList = document.getElementById("personList");
+
+    /*
+      似顔絵の img タグを作る
+      assets/portraits/ フォルダに SVG または PNG のドット絵を保存
+    */
+    /* PNG 似顔絵を使う人物（SVG の代わり） */
+    const PNG_PORTRAITS = ["nobunaga", "rikkyu", "frois", "yoshiaki"];
+
+    function portraitSrc(id) {
+      if (PNG_PORTRAITS.indexOf(id) !== -1) {
+        return "assets/portraits/" + id + ".png";
+      }
+      return "assets/portraits/" + id + ".svg";
+    }
+
+    function portraitImg(id, sizeClass, altName) {
+      let extraClass = "";
+      if (PNG_PORTRAITS.indexOf(id) !== -1) {
+        extraClass = " portrait-full";
+        if (id === "nobunaga") extraClass += " portrait-nobunaga";
+      }
+      return (
+        "<img src=\"" + portraitSrc(id) + "\" " +
+        "alt=\"" + altName + "のドット絵似顔絵\" " +
+        "class=\"pixel-portrait " + sizeClass + extraClass + " photo-zoom\" " +
+        "data-caption=\"" + altName + "の似顔絵\">"
+      );
+    }
+
+    // 人物カードを作ってグループに追加
+    people.forEach(function (person) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "person-card " + person.category;
+      card.dataset.id = person.id;
+      card.innerHTML =
+        "<div class=\"name\">" + person.name + "</div>" +
+        portraitImg(person.id, "size-sm", person.name) +
+        "<div class=\"relation\">" + person.relation + "</div>";
+      card.addEventListener("click", function () {
+        showDetail(person.id);
+      });
+      groupMap[person.category].appendChild(card);
+
+      const listCard = document.createElement("div");
+      listCard.className = "list-card " + person.category;
+      listCard.innerHTML =
+        "<h3>" + person.name + "</h3>" +
+        portraitImg(person.id, "size-md", person.name) +
+        "<div class=\"list-relation\">" + person.relation + "（" + categoryLabels[person.category] + "）</div>" +
+        "<p>" + person.text + "</p>";
+      listCard.addEventListener("click", function () {
+        showDetail(person.id);
+        detailPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+      personList.appendChild(listCard);
+    });
+
+    setTimeout(drawLines, 200);
+
+    // 詳細パネルを更新
+    function showDetail(id) {
+      const person = people.find(function (p) { return p.id === id; });
+      if (!person) return;
+
+      document.querySelectorAll(".person-card").forEach(function (el) {
+        el.classList.toggle("active", el.dataset.id === id);
+      });
+
+      detailPanel.classList.remove("empty");
+      detailPanel.innerHTML =
+        "<div class=\"detail-header\">" +
+        portraitImg(person.id, "size-lg", person.name) +
+        "<div class=\"detail-header-text\">" +
+        "<span class=\"detail-tag " + person.category + "\">" +
+        categoryLabels[person.category] + " ／ " + person.relation +
+        "</span>" +
+        "<h2>" + person.name + "</h2>" +
+        "</div></div>" +
+        "<p>" + person.text + "</p>";
+    }
+
+    /*
+      SVG で信長（中央）から各人物カードへ線を引く
+      getBoundingClientRect() で画面上の位置を取得し、線の座標を計算
+    */
+    function drawLines() {
+      const svg = document.getElementById("diagramLines");
+      const area = document.getElementById("diagramArea");
+      const center = document.getElementById("centerNode");
+
+      if (window.innerWidth <= 700) {
+        svg.innerHTML = "";
+        return;
+      }
+
+      const areaRect = area.getBoundingClientRect();
+      const centerRect = center.getBoundingClientRect();
+      const cx = centerRect.left + centerRect.width / 2 - areaRect.left;
+      const cy = centerRect.top + centerRect.height / 2 - areaRect.top;
+
+      svg.setAttribute("viewBox", "0 0 " + areaRect.width + " " + areaRect.height);
+      svg.innerHTML = "";
+
+      document.querySelectorAll(".person-card").forEach(function (card) {
+        const rect = card.getBoundingClientRect();
+        const x = rect.left + rect.width / 2 - areaRect.left;
+        const y = rect.top + rect.height / 2 - areaRect.top;
+
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", cx);
+        line.setAttribute("y1", cy);
+        line.setAttribute("x2", x);
+        line.setAttribute("y2", y);
+        svg.appendChild(line);
+      });
+    }
+
+    window.addEventListener("load", function () {
+      setTimeout(drawLines, 100);
+    });
+    window.addEventListener("resize", function () {
+      setTimeout(drawLines, 100);
+    });
+
+    /* スクロールバー */
+    window.addEventListener("scroll", function () {
+      const total = document.documentElement.scrollHeight - window.innerHeight;
+      document.getElementById("scrollBar").style.width =
+        (total > 0 ? window.scrollY / total : 0) * 100 + "%";
+    });
+
+    /* スクロールで .reveal を表示 */
+    const observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("visible");
+          if (entry.target.id === "diagramArea") {
+            setTimeout(drawLines, 400);
+          }
+        }
+      });
+    }, { threshold: 0.1 });
+
+    document.querySelectorAll(".reveal").forEach(function (el) {
+      observer.observe(el);
+    });
+  </script>
+  <script src="assets/photo-lightbox.js"></script>
+
+</body>
+</html>

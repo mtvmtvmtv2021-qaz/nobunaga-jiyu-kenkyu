@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<!-- nobunaga.html：織田信長の詳細ページ（アニメーション付き） -->
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>織田信長の詳細</title>
+
+  <link rel="stylesheet" href="assets/photo-lightbox.css">
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background: #0a0a0a;
+      color: #f5f0e6;
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", "游明朝", "MS PMincho", serif;
+      line-height: 1.8;
+      overflow-x: hidden;
+    }
+
+    /*
+      ページ上部の読み進めバー
+      JavaScript で scroll 量に合わせて width を変える
+    */
+    #scrollBar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 4px;
+      width: 0%;
+      background: linear-gradient(90deg, #b8860b, #f5e6a3, #d4af37);
+      z-index: 1000;
+      transition: width 0.1s;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* ===== ヒーロー（最初の大きなエリア） ===== */
+    .hero-block {
+      position: relative;
+      margin-bottom: 24px;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .hero-image {
+      width: 100%;
+      height: auto;
+      display: block;
+      border: 2px solid rgba(212, 175, 55, 0.45);
+      border-radius: 8px;
+      animation: heroFloat 4s ease-in-out infinite;
+    }
+
+    /* heroFloat = 上下にゆっくり浮くアニメーション */
+    @keyframes heroFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+
+    /* 画像の上に光が流れる演出 */
+    .hero-shine {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        105deg,
+        transparent 40%,
+        rgba(245, 230, 163, 0.12) 50%,
+        transparent 60%
+      );
+      animation: shineMove 5s ease-in-out infinite;
+      pointer-events: none;
+      border-radius: 8px;
+    }
+
+    @keyframes shineMove {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .hero-caption {
+      text-align: center;
+      color: #c9b896;
+      font-size: 0.9rem;
+      margin-top: 12px;
+      letter-spacing: 0.2em;
+      animation: fadeInUp 1s ease 0.3s both;
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    header {
+      text-align: center;
+      padding: 30px 20px;
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      font-size: clamp(1.6rem, 4vw, 2.4rem);
+      background: linear-gradient(135deg, #f5e6a3, #d4af37, #b8860b, #f5e6a3);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 0.12em;
+      animation: titleShine 3s linear infinite, fadeInUp 0.8s ease both;
+    }
+
+    @keyframes titleShine {
+      to { background-position: 200% center; }
+    }
+
+    .subtitle {
+      color: #c9b896;
+      font-size: 0.95rem;
+      margin-top: 8px;
+      animation: fadeInUp 0.8s ease 0.2s both;
+    }
+
+    /* 数字が光るステータスカード */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 30px;
+    }
+
+    .stat-card {
+      background: rgba(20, 20, 20, 0.9);
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      border-radius: 8px;
+      padding: 16px;
+      text-align: center;
+      transition: transform 0.3s, box-shadow 0.3s;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-4px) scale(1.02);
+      box-shadow: 0 8px 24px rgba(212, 175, 55, 0.2);
+    }
+
+    .stat-number {
+      display: block;
+      font-size: 1.6rem;
+      font-weight: bold;
+      color: #f5e6a3;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      color: #8a8272;
+    }
+
+    section {
+      background: rgba(20, 20, 20, 0.85);
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      border-radius: 8px;
+      padding: 30px;
+      margin-bottom: 30px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    /*
+      .reveal = 最初は透明で下にずれた状態
+      .visible が付くとふわっと表示（スクロールで JS が付ける）
+    */
+    .reveal {
+      opacity: 0;
+      transform: translateY(40px);
+      transition: opacity 0.7s ease, transform 0.7s ease;
+    }
+
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    h2 {
+      color: #d4af37;
+      font-size: 1.4rem;
+      border-bottom: 1px solid rgba(212, 175, 55, 0.4);
+      padding-bottom: 10px;
+      margin-bottom: 20px;
+    }
+
+    p {
+      color: #d4cfc0;
+      margin-bottom: 14px;
+      font-size: 0.95rem;
+    }
+
+    strong { color: #f5e6a3; }
+
+    .profile-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .profile-item {
+      background: rgba(30, 30, 30, 0.6);
+      border-left: 4px solid #d4af37;
+      border-radius: 0 6px 6px 0;
+      padding: 14px 18px;
+      cursor: pointer;
+      transition: transform 0.25s, background 0.25s, border-color 0.25s;
+    }
+
+    .profile-item:hover {
+      transform: translateX(8px);
+      background: rgba(212, 175, 55, 0.1);
+      border-left-color: #f5e6a3;
+    }
+
+    .profile-item.active {
+      background: rgba(212, 175, 55, 0.15);
+      border-left-width: 6px;
+    }
+
+    .profile-item dt {
+      color: #f5e6a3;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+
+    .profile-item dd {
+      color: #d4cfc0;
+      font-size: 0.95rem;
+    }
+
+    /* うつけ→武将 変化ストーリー */
+    .story-flow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+      padding: 20px;
+      background: rgba(30, 30, 30, 0.5);
+      border-radius: 8px;
+    }
+
+    .story-step {
+      padding: 12px 20px;
+      border-radius: 6px;
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      color: #c9b896;
+      font-size: 0.9rem;
+      animation: storyPulse 2s ease-in-out infinite;
+    }
+
+    .story-step:nth-child(1) { animation-delay: 0s; }
+    .story-step:nth-child(3) { animation-delay: 0.7s; }
+    .story-step:nth-child(5) { animation-delay: 1.4s; }
+
+    .story-step.highlight {
+      background: rgba(212, 175, 55, 0.2);
+      color: #f5e6a3;
+      border-color: #d4af37;
+      transform: scale(1.05);
+    }
+
+    .story-arrow {
+      color: #d4af37;
+      font-size: 1.2rem;
+      animation: arrowBounce 1s ease infinite;
+    }
+
+    @keyframes storyPulse {
+      0%, 100% { box-shadow: 0 0 0 rgba(212, 175, 55, 0); }
+      50% { box-shadow: 0 0 16px rgba(212, 175, 55, 0.3); }
+    }
+
+    @keyframes arrowBounce {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(4px); }
+    }
+
+    /* 特徴タブ（クリックで切り替え） */
+    .tab-buttons {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    @media (min-width: 600px) {
+      .tab-buttons { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .tab-btn {
+      background: rgba(30, 30, 30, 0.8);
+      color: #c9b896;
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      border-radius: 6px;
+      padding: 12px 8px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .tab-btn:hover {
+      border-color: #d4af37;
+      color: #f5e6a3;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(245, 230, 163, 0.2), rgba(212, 175, 55, 0.2));
+      border-color: #d4af37;
+      color: #f5e6a3;
+      transform: scale(1.05);
+    }
+
+    .tab-panel {
+      display: none;
+      padding: 20px;
+      background: rgba(30, 30, 30, 0.5);
+      border-radius: 6px;
+      border-left: 4px solid #d4af37;
+      animation: tabFadeIn 0.4s ease;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    @keyframes tabFadeIn {
+      from { opacity: 0; transform: translateX(-10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* インタラクティブ年表 */
+    .timeline-wrap {
+      position: relative;
+      padding-left: 8px;
+    }
+
+    .timeline-line {
+      position: absolute;
+      left: 14px;
+      top: 0;
+      width: 3px;
+      height: 0%;
+      background: linear-gradient(180deg, #d4af37, #b8860b);
+      transition: height 1.5s ease;
+      border-radius: 2px;
+    }
+
+    .timeline {
+      list-style: none;
+    }
+
+    .timeline li {
+      position: relative;
+      padding: 14px 14px 14px 36px;
+      margin-bottom: 8px;
+      color: #d4cfc0;
+      font-size: 0.95rem;
+      cursor: pointer;
+      border-radius: 6px;
+      transition: background 0.3s, transform 0.3s;
+      opacity: 0;
+      transform: translateX(-20px);
+    }
+
+    .timeline li.show {
+      opacity: 1;
+      transform: translateX(0);
+      transition: opacity 0.5s ease, transform 0.5s ease, background 0.3s;
+    }
+
+    .timeline li::before {
+      content: "";
+      position: absolute;
+      left: 8px;
+      top: 20px;
+      width: 14px;
+      height: 14px;
+      background: #3a3020;
+      border: 2px solid #d4af37;
+      border-radius: 50%;
+      transition: background 0.3s, transform 0.3s;
+      z-index: 1;
+    }
+
+    .timeline li:hover::before,
+    .timeline li.selected::before {
+      background: #d4af37;
+      transform: scale(1.3);
+      box-shadow: 0 0 12px rgba(212, 175, 55, 0.6);
+    }
+
+    .timeline li.selected {
+      background: rgba(212, 175, 55, 0.12);
+    }
+
+    .timeline .year {
+      color: #f5e6a3;
+      font-weight: bold;
+    }
+
+    .timeline-detail {
+      margin-top: 16px;
+      padding: 16px;
+      background: rgba(212, 175, 55, 0.1);
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      border-radius: 6px;
+      color: #d4cfc0;
+      font-size: 0.9rem;
+      min-height: 60px;
+      animation: tabFadeIn 0.3s ease;
+    }
+
+    /* 天下布武の名言ボックス */
+    .quote-box {
+      text-align: center;
+      padding: 30px;
+      background: linear-gradient(135deg, rgba(74, 21, 32, 0.6), rgba(20, 20, 20, 0.8));
+      border: 2px solid rgba(212, 175, 55, 0.4);
+      border-radius: 8px;
+      animation: quoteGlow 3s ease-in-out infinite;
+    }
+
+    @keyframes quoteGlow {
+      0%, 100% { box-shadow: 0 0 20px rgba(212, 175, 55, 0.1); }
+      50% { box-shadow: 0 0 40px rgba(212, 175, 55, 0.25); }
+    }
+
+    .quote-text {
+      font-size: clamp(1.4rem, 4vw, 2rem);
+      color: #f5e6a3;
+      letter-spacing: 0.3em;
+      margin-bottom: 8px;
+    }
+
+    .quote-sub {
+      color: #8a8272;
+      font-size: 0.85rem;
+    }
+
+    /* ===== 信長の雑学 ===== */
+    .trivia-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 14px;
+    }
+
+    .trivia-card {
+      background: rgba(30, 30, 30, 0.65);
+      border: 1px solid rgba(212, 175, 55, 0.28);
+      border-radius: 8px;
+      padding: 16px 18px;
+      cursor: pointer;
+      transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
+    }
+
+    .trivia-card .trivia-hint {
+      display: block;
+      margin-top: 8px;
+      font-size: 0.72rem;
+      color: #8a8272;
+      letter-spacing: 0.05em;
+    }
+
+    .trivia-card::after {
+      content: "クリックで拡大 →";
+      display: block;
+      margin-top: 8px;
+      font-size: 0.72rem;
+      color: #8a8272;
+    }
+
+    .trivia-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(212, 175, 55, 0.55);
+      box-shadow: 0 6px 20px rgba(212, 175, 55, 0.12);
+    }
+
+    .trivia-card.active {
+      border-color: #f5e6a3;
+      background: rgba(212, 175, 55, 0.12);
+      box-shadow: 0 0 20px rgba(212, 175, 55, 0.2);
+    }
+
+    .trivia-icon {
+      font-size: 1.4rem;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .trivia-label {
+      color: #f5e6a3;
+      font-weight: bold;
+      font-size: 0.95rem;
+      margin-bottom: 6px;
+    }
+
+    .trivia-text {
+      color: #d4cfc0;
+      font-size: 0.88rem;
+      line-height: 1.65;
+    }
+
+    /* 雑学カード拡大モーダル */
+    .trivia-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      padding: 20px;
+    }
+
+    .trivia-modal-overlay.open {
+      display: flex;
+    }
+
+    .trivia-modal {
+      background: linear-gradient(180deg, #2a2418, #1a1508);
+      border: 2px solid #d4af37;
+      border-radius: 12px;
+      padding: 36px 32px 28px;
+      max-width: 540px;
+      width: 100%;
+      max-height: 85vh;
+      overflow-y: auto;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+      animation: triviaExpand 0.35s ease;
+      position: relative;
+    }
+
+    @keyframes triviaExpand {
+      from {
+        opacity: 0;
+        transform: scale(0.88);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    .trivia-modal .trivia-icon {
+      font-size: 2.8rem;
+      margin-bottom: 12px;
+    }
+
+    .trivia-modal .trivia-label {
+      font-size: 1.3rem;
+      margin-bottom: 16px;
+    }
+
+    .trivia-modal .trivia-text {
+      font-size: 1.02rem;
+      line-height: 1.85;
+    }
+
+    .trivia-modal-close {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      background: transparent;
+      border: 1px solid rgba(212, 175, 55, 0.5);
+      color: #f5e6a3;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      font-size: 1.2rem;
+      cursor: pointer;
+      font-family: inherit;
+      line-height: 1;
+      transition: background 0.2s;
+    }
+
+    .trivia-modal-close:hover {
+      background: rgba(212, 175, 55, 0.2);
+    }
+
+    .back-link {
+      display: inline-block;
+      background: linear-gradient(135deg, #f5e6a3, #d4af37, #b8860b);
+      color: #0a0a0a;
+      text-decoration: none;
+      padding: 14px 32px;
+      border-radius: 6px;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      box-shadow: 0 4px 15px rgba(212, 175, 55, 0.3);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .back-link:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(212, 175, 55, 0.45);
+    }
+
+    .btn-center {
+      text-align: center;
+      margin: 10px 0 30px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 24px;
+      color: #8a8272;
+      font-size: 0.85rem;
+    }
+
+    footer a {
+      color: #d4af37;
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- スクロール進捗バー -->
+  <div id="scrollBar"></div>
+
+  <div class="container">
+
+    <div class="hero-block reveal">
+      <img
+        src="assets/nobunaga-detail.png"
+        alt="織田信長のドット絵。赤いマントと鉄砲を持ち、城と軍勢を背景に立つ。"
+        class="hero-image photo-zoom"
+        data-caption="第六天魔王 — 織田信長 —"
+      >
+      <div class="hero-shine"></div>
+    </div>
+    <p class="hero-caption">第六天魔王 — 織田信長 —</p>
+    <p class="photo-zoom-hint">画像をクリックすると拡大できます</p>
+
+    <header>
+      <h1>織田信長の詳細</h1>
+      <p class="subtitle">— 戦国時代を変えた男 —</p>
+    </header>
+
+    <!-- 数字カウントアップ（JSで動かす） -->
+    <div class="stats-row reveal">
+      <div class="stat-card">
+        <span class="stat-number" data-target="1534">0</span>
+        <span class="stat-label">生まれた年</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-number" data-target="1582">0</span>
+        <span class="stat-label">最期の年</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-number" data-target="51">0</span>
+        <span class="stat-label">享年（歳）</span>
+      </div>
+    </div>
+
+    <section class="reveal">
+      <h2>基本プロフィール</h2>
+      <p style="margin-bottom:16px;color:#8a8272;font-size:0.85rem;">※ カードをクリックするとハイライトされます</p>
+      <dl class="profile-list">
+        <div class="profile-item" tabindex="0">
+          <dt>名前</dt>
+          <dd>織田 信長（おだ のぶなが）</dd>
+        </div>
+        <div class="profile-item" tabindex="0">
+          <dt>生没年</dt>
+          <dd>1534年（天文3年）〜 1582年（天正10年）／ 享年51歳</dd>
+        </div>
+        <div class="profile-item" tabindex="0">
+          <dt>出身</dt>
+          <dd>尾張国（現在の愛知県あたり）の戦国大名</dd>
+        </div>
+        <div class="profile-item" tabindex="0">
+          <dt>家紋</dt>
+          <dd>織田木瓜紋（もっこうもん）— 五つ並んだ木瓜の形</dd>
+        </div>
+        <div class="profile-item" tabindex="0">
+          <dt>口号（スローガン）</dt>
+          <dd><strong>天下布武（てんかふぶ）</strong>— 「武力で天下を平定する」</dd>
+        </div>
+        <div class="profile-item" tabindex="0">
+          <dt>別名・異名</dt>
+          <dd>第六天魔王 — 仏教の魔王に例えた呼び名</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="reveal">
+      <h2>生い立ち — うつけから天下へ</h2>
+      <div class="story-flow">
+        <span class="story-step" id="step1">うつけ（バカ）</span>
+        <span class="story-arrow">→</span>
+        <span class="story-step" id="step2">家督相続</span>
+        <span class="story-arrow">→</span>
+        <span class="story-step highlight" id="step3">天下を目指す武将</span>
+      </div>
+      <p>
+        信長は尾張の織田氏の嫡男として生まれました。幼いころは儀式を無視したり、
+        変わった服装をしたりして、周りから<strong>「うつけ（バカ）」</strong>と呼ばれることもありました。
+      </p>
+      <p>
+        1551年に父・信秀が亡くなると家督を継ぎ、尾張統一へ。
+        「バカ」と言われた青年が、後に天下を目指す武将へと成長していきました。
+      </p>
+    </section>
+
+    <section class="reveal">
+      <h2>信長の特徴・政策</h2>
+      <p style="margin-bottom:16px;color:#8a8272;font-size:0.85rem;">ボタンをクリックして内容を切り替え！</p>
+
+      <div class="tab-buttons">
+        <button class="tab-btn active" data-tab="tab1">① 戦い方</button>
+        <button class="tab-btn" data-tab="tab2">② 城と経済</button>
+        <button class="tab-btn" data-tab="tab3">③ 登用</button>
+        <button class="tab-btn" data-tab="tab4">④ 海外</button>
+      </div>
+
+      <div id="tab1" class="tab-panel active">
+        <strong>新しい戦い方</strong><br>
+        桶狭間の奇襲、長篠の鉄砲三段斉射など、革新的な戦術で敵を破りました。
+        絵の鉄砲のように、火器を積極的に使った武将です。
+      </div>
+      <div id="tab2" class="tab-panel">
+        <strong>城と経済</strong><br>
+        安土城など大きな城を築き、商業を盛んにしました。
+        「楽市楽座」で商売のルールをゆるくし、経済を活性化させました。
+      </div>
+      <div id="tab3" class="tab-panel">
+        <strong>身分を超えた登用</strong><br>
+        生まれより<strong>実力</strong>を重視。豊臣秀吉や明智光秀など、
+        有能な家臣を側に置いたのが信長の特徴です。
+      </div>
+      <div id="tab4" class="tab-panel">
+        <strong>海外との交流</strong><br>
+        南蛮（ヨーロッパ）文化にも関心を持ち、キリスト教の宣教師とも交流。
+        赤いマントのような服装も、その影響と言われています。
+      </div>
+    </section>
+
+    <!-- ===== 信長の雑学 ===== -->
+    <section class="reveal">
+      <h2>信長の雑学</h2>
+      <p style="margin-bottom:16px;color:#8a8272;font-size:0.85rem;">
+        カードをクリックすると<strong style="color:#c9b896;">拡大表示</strong>されます
+      </p>
+
+      <div class="trivia-grid">
+        <div class="trivia-card" tabindex="0">
+          <span class="trivia-icon">🎭</span>
+          <p class="trivia-label">「うつけ（バカ）」と呼ばれた？</p>
+          <p class="trivia-text">
+            若いころ、葬式で灰をかぶったり変な格好をしたりして、
+            周りから「うつけ」とあだ名されたことがあります。
+            でも本当は頭がよく、後に大武将になりました。
+          </p>
+        </div>
+
+        <div class="trivia-card" tabindex="0">
+          <span class="trivia-icon">🎩</span>
+          <p class="trivia-label">南蛮帽（なんばんぼう）</p>
+          <p class="trivia-text">
+            信長は、ヨーロッパ風の<strong>広いつばの帽子</strong>をかぶることがありました。
+            当時はとても珍しく、「新しいもの好き」の信長らしいといわれています。
+          </p>
+        </div>
+
+        <div class="trivia-card" tabindex="0">
+          <span class="trivia-icon">🔫</span>
+          <p class="trivia-label">鉄砲の大ファン</p>
+          <p class="trivia-text">
+            信長は<strong>鉄砲（てっぽう）</strong>をたくさん集め、長篠の戦いでは
+            約3千丁を並べて一斉に撃つ「三段斉射」を行いました。
+            戦国時代の戦い方を変えたと言われます。
+          </p>
+        </div>
+
+        <div class="trivia-card" tabindex="0">
+          <span class="trivia-icon">🏯</span>
+          <p class="trivia-label">安土城はすごい城</p>
+          <p class="trivia-text">
+            琵琶湖のほとりに建てた<strong>安土城</strong>は、当時日本一級の大きさ。
+            天守（てんしゅ＝城のシンボル塔）付きで、天下統一の拠点にしようとしました。
+          </p>
+        </div>
+
+        <div class="trivia-card" tabindex="0">
+          <span class="trivia-icon">🛍️</span>
+          <p class="trivia-label">「楽市楽座（らくいち・らくざ）」</p>
+          <p class="trivia-text">
+            商売のルールをゆるくして、誰でも自由に店を出せるようにした政策です。
+            お金が動きやすくなり、領国を<strong>豊か</strong>にしようとしました。
+          </p>
+        </div>
+
+        <div class="trivia-card" tabindex="0">
+          <span class="trivia-icon">🍵</span>
+          <p class="trivia-label">茶の湯も好きだった</p>
+          <p class="trivia-text">
+            信長は<strong>茶の湯（さどう）</strong>にも詳しく、千利休を重用しました。
+            名器「百々斎（ひゃくひゃくさい）」など、茶器を集めるのも好きだったと伝わります。
+          </p>
+        </div>
+
+        <div class="trivia-card" tabindex="0">
+          <span class="trivia-icon">🌸</span>
+          <p class="trivia-label">家紋は「木瓜紋」</p>
+          <p class="trivia-text">
+            織田氏の家紋は<strong>木瓜紋（もっこうもん）</strong>。
+            五つ並んだ木瓜（ボケの実のような形）の模様で、
+            旗や鎧に描かれていました。
+          </p>
+        </div>
+
+        <div class="trivia-card" tabindex="0">
+          <span class="trivia-icon">👹</span>
+          <p class="trivia-label">「第六天魔王」とは？</p>
+          <p class="trivia-text">
+            比叡山の僧侶などが、仏教の<strong>魔王</strong>に例えて信長をそう呼びました。
+            怖い名前ですが、信長の強さ・恐れられ方を表す言葉として有名です。
+          </p>
+        </div>
+
+        <div class="trivia-card" tabindex="0">
+          <span class="trivia-icon">🌍</span>
+          <p class="trivia-label">外国人とも会った</p>
+          <p class="trivia-text">
+            ポルトガル人の宣教師<strong>ルイス・フロイス</strong>と会い、
+            ヨーロッパの文化やキリスト教について話した記録が残っています。
+            海外にも目を向けた武将でした。
+          </p>
+        </div>
+
+        <div class="trivia-card" tabindex="0">
+          <span class="trivia-icon">👦</span>
+          <p class="trivia-label">小姓・森蘭丸</p>
+          <p class="trivia-text">
+            信長のそばで仕えた若い侍・<strong>森蘭丸</strong>は、
+            本能寺の変のとき信長と一緒に最期を迎えたと伝えられ、
+            今も「忠義」の象徴として語られます。
+          </p>
+        </div>
+
+        <div class="trivia-card" tabindex="0">
+          <span class="trivia-icon">📜</span>
+          <p class="trivia-label">「天下布武」の印</p>
+          <p class="trivia-text">
+            信長は<strong>「天下布武（てんかふぶ）」</strong>という印を使いました。
+            「武力で天下を平定する」という意味で、統一への強い意志を表しています。
+          </p>
+        </div>
+
+        <div class="trivia-card" tabindex="0">
+          <span class="trivia-icon">🔥</span>
+          <p class="trivia-label">本能寺の変（1582年）</p>
+          <p class="trivia-text">
+            51歳のとき、家臣・明智光秀の謀反で京都の<strong>本能寺</strong>を攻められ、
+            最期を迎えました。日本史でいちばん有名な事件の一つです。
+            「敵は本能寺にあり」という言葉も有名です。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="reveal">
+      <h2>信長の主な年表</h2>
+      <p style="margin-bottom:16px;color:#8a8272;font-size:0.85rem;">年表をクリックすると詳しい説明が出ます</p>
+
+      <div class="timeline-wrap">
+        <div class="timeline-line" id="timelineLine"></div>
+        <ul class="timeline" id="timeline">
+          <li data-detail="1534年、尾張国（今の愛知県）に生まれる。織田氏の嫡男として育った。">
+            <span class="year">1534年</span> — 尾張に生まれる
+          </li>
+          <li data-detail="父・信秀が亡くなり、わずか17歳で家督を継ぐ。尾張統一の第一歩。">
+            <span class="year">1551年</span> — 父・信秀の死。家督を継ぐ
+          </li>
+          <li data-detail="今川義元の大軍2万5千に、わずか2千5百で奇襲勝利。信長の名が全国に轟く。">
+            <span class="year">1560年</span> — <strong>桶狭間の戦い</strong>
+          </li>
+          <li data-detail="室町幕府の将軍・足利義昭を追放。信長が日本の中心に立つ時代が始まる。">
+            <span class="year">1573年</span> — 信長の時代へ
+          </li>
+          <li data-detail="約3千丁の鉄砲で三段斉射。武田勝頼の騎馬隊を撃破した有名な戦い。">
+            <span class="year">1575年</span> — <strong>長篠の戦い</strong>
+          </li>
+          <li data-detail="当時最大級の城。天下統一の拠点として築かれた。">
+            <span class="year">1576年</span> — 安土城を築城
+          </li>
+          <li data-detail="家臣・明智光秀の謀反。本能寺で最期を迎える。天下統一目前だった。">
+            <span class="year">1582年</span> — <strong>本能寺の変</strong>
+          </li>
+        </ul>
+      </div>
+      <div class="timeline-detail" id="timelineDetail">
+        年表の項目をクリックしてください
+      </div>
+    </section>
+
+    <section class="reveal">
+      <div class="quote-box">
+        <p class="quote-text">天下布武</p>
+        <p class="quote-sub">武力で天下を平定する — 信長のスローガン</p>
+      </div>
+      <p style="margin-top:20px;">
+        信長は百年以上続いた戦国の混乱を終わらせ、日本を<strong>統一</strong>しようとした武将です。
+        天下統一は成し遂げられませんでしたが、秀吉・家康へバトンを渡し、
+        「戦国時代を終わらせた人物」として今も語られ続けています。
+      </p>
+    </section>
+
+    <div class="btn-center reveal">
+      <a href="index.html" class="back-link">トップページへ戻る</a>
+      <a href="relations.html" class="back-link" style="margin-left: 12px;">人物相関図を見る →</a>
+    </div>
+
+    <footer>
+      <a href="index.html">← 歴史紹介ページに戻る</a>
+       ｜ <a href="relations.html">人物相関図</a>
+    </footer>
+
+  </div>
+
+  <!-- 雑学カード拡大表示 -->
+  <div class="trivia-modal-overlay" id="triviaModal">
+    <div class="trivia-modal" id="triviaModalBox">
+      <button type="button" class="trivia-modal-close" id="triviaModalClose" aria-label="閉じる">×</button>
+      <span class="trivia-icon" id="triviaModalIcon"></span>
+      <p class="trivia-label" id="triviaModalLabel"></p>
+      <p class="trivia-text" id="triviaModalText"></p>
+    </div>
+  </div>
+
+  <script>
+    /*
+      ========================================
+      JavaScript でページに「動き」を付ける
+      ========================================
+    */
+
+    // --- 1. スクロールバー ---
+    const scrollBar = document.getElementById("scrollBar");
+    window.addEventListener("scroll", function () {
+      const scrolled = window.scrollY;
+      const total = document.documentElement.scrollHeight - window.innerHeight;
+      const percent = total > 0 ? (scrolled / total) * 100 : 0;
+      scrollBar.style.width = percent + "%";
+    });
+
+    // --- 2. スクロールでふわっと表示（Intersection Observer） ---
+    const revealElements = document.querySelectorAll(".reveal");
+    const observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("visible");
+        }
+      });
+    }, { threshold: 0.15 });
+    revealElements.forEach(function (el) { observer.observe(el); });
+
+    // --- 3. 数字カウントアップ ---
+    function countUp(element) {
+      const target = parseInt(element.getAttribute("data-target"), 10);
+      let current = 0;
+      const step = Math.ceil(target / 60);
+      const timer = setInterval(function () {
+        current += step;
+        if (current >= target) {
+          current = target;
+          clearInterval(timer);
+        }
+        element.textContent = current;
+      }, 25);
+    }
+
+    const statsObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.querySelectorAll(".stat-number").forEach(countUp);
+          statsObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.5 });
+    const statsRow = document.querySelector(".stats-row");
+    if (statsRow) statsObserver.observe(statsRow);
+
+    // --- 4. プロフィールカードのクリック ---
+    document.querySelectorAll(".profile-item").forEach(function (item) {
+      item.addEventListener("click", function () {
+        document.querySelectorAll(".profile-item").forEach(function (i) {
+          i.classList.remove("active");
+        });
+        item.classList.add("active");
+      });
+    });
+
+    // --- 4b. 雑学カードをクリックで拡大 ---
+    const triviaModal = document.getElementById("triviaModal");
+    const triviaModalIcon = document.getElementById("triviaModalIcon");
+    const triviaModalLabel = document.getElementById("triviaModalLabel");
+    const triviaModalText = document.getElementById("triviaModalText");
+    const triviaModalClose = document.getElementById("triviaModalClose");
+    let activeTriviaCard = null;
+
+    function openTriviaModal(card) {
+      activeTriviaCard = card;
+      document.querySelectorAll(".trivia-card").forEach(function (c) {
+        c.classList.remove("active");
+      });
+      card.classList.add("active");
+
+      triviaModalIcon.textContent = card.querySelector(".trivia-icon").textContent;
+      triviaModalLabel.textContent = card.querySelector(".trivia-label").textContent;
+      triviaModalText.innerHTML = card.querySelector(".trivia-text").innerHTML;
+      triviaModal.classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeTriviaModal() {
+      triviaModal.classList.remove("open");
+      document.body.style.overflow = "";
+      if (activeTriviaCard) {
+        activeTriviaCard.classList.remove("active");
+        activeTriviaCard = null;
+      }
+    }
+
+    document.querySelectorAll(".trivia-card").forEach(function (card) {
+      card.addEventListener("click", function () {
+        openTriviaModal(card);
+      });
+      card.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openTriviaModal(card);
+        }
+      });
+    });
+
+    triviaModalClose.addEventListener("click", closeTriviaModal);
+
+    triviaModal.addEventListener("click", function (event) {
+      if (event.target === triviaModal) closeTriviaModal();
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && triviaModal.classList.contains("open")) {
+        closeTriviaModal();
+      }
+    });
+
+    // --- 5. 生い立ちストーリーの自動ハイライト ---
+    const steps = ["step1", "step2", "step3"];
+    let stepIndex = 0;
+    setInterval(function () {
+      steps.forEach(function (id, i) {
+        document.getElementById(id).classList.toggle("highlight", i === stepIndex);
+      });
+      stepIndex = (stepIndex + 1) % steps.length;
+    }, 2000);
+
+    // --- 6. タブ切り替え ---
+    document.querySelectorAll(".tab-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.querySelectorAll(".tab-btn").forEach(function (b) {
+          b.classList.remove("active");
+        });
+        document.querySelectorAll(".tab-panel").forEach(function (p) {
+          p.classList.remove("active");
+        });
+        btn.classList.add("active");
+        document.getElementById(btn.getAttribute("data-tab")).classList.add("active");
+      });
+    });
+
+    // --- 7. 年表アニメーション ---
+    const timelineItems = document.querySelectorAll(".timeline li");
+    const timelineLine = document.getElementById("timelineLine");
+    const timelineDetail = document.getElementById("timelineDetail");
+
+    const timelineObserver = new IntersectionObserver(function (entries) {
+      if (entries[0].isIntersecting) {
+        timelineLine.style.height = "100%";
+        timelineItems.forEach(function (item, index) {
+          setTimeout(function () {
+            item.classList.add("show");
+          }, index * 150);
+        });
+        timelineObserver.unobserve(entries[0].target);
+      }
+    }, { threshold: 0.3 });
+    timelineObserver.observe(document.querySelector(".timeline-wrap"));
+
+    timelineItems.forEach(function (item) {
+      item.addEventListener("click", function () {
+        timelineItems.forEach(function (i) { i.classList.remove("selected"); });
+        item.classList.add("selected");
+        timelineDetail.textContent = item.getAttribute("data-detail");
+      });
+    });
+
+    // 最初の年表項目を自動選択
+    if (timelineItems[0]) {
+      timelineItems[0].classList.add("selected");
+      timelineDetail.textContent = timelineItems[0].getAttribute("data-detail");
+    }
+  </script>
+  <script src="assets/photo-lightbox.js"></script>
+
+</body>
+</html>

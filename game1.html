@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<!-- game1.html：本能寺からの脱出ゲーム -->
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>本能寺からの脱出ゲーム</title>
+
+  <link rel="stylesheet" href="assets/photo-lightbox.css">
+
+  <style>
+    /* ===== index.html と同じ黒×金の和風デザイン ===== */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background:
+        linear-gradient(180deg, rgba(212, 175, 55, 0.08) 0%, transparent 30%, transparent 70%, rgba(212, 175, 55, 0.08) 100%),
+        #0a0a0a;
+      color: #f5f0e6;
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", "游明朝", "MS PMincho", serif;
+      line-height: 1.8;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 700px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    header {
+      text-align: center;
+      padding: 30px 20px;
+      border-bottom: 2px solid transparent;
+      border-image: linear-gradient(90deg, transparent, #d4af37, #f5e6a3, #d4af37, transparent) 1;
+      margin-bottom: 30px;
+    }
+
+    h1 {
+      font-size: clamp(1.5rem, 4vw, 2.2rem);
+      background: linear-gradient(135deg, #f5e6a3, #d4af37, #b8860b);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 0.1em;
+    }
+
+    .subtitle {
+      color: #c9b896;
+      font-size: 0.9rem;
+      margin-top: 8px;
+    }
+
+    /* ===== トップページのメイン画像 ===== */
+    /*
+      img タグ用のスタイル
+      width: 100% → 親の幅いっぱいに広げる（レスポンシブ）
+      height: auto → 縦横比を保ったまま自動で高さを調整
+      object-fit: cover → 画像が枠にきれいに収まる
+    */
+    .game-hero-image {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 8px;
+      border: 2px solid rgba(212, 175, 55, 0.45);
+      box-shadow:
+        0 4px 24px rgba(0, 0, 0, 0.6),
+        0 0 30px rgba(212, 175, 55, 0.15);
+      margin-bottom: 24px;
+    }
+
+    /* 画像の下に表示するキャプション（説明文） */
+    .game-hero-caption {
+      text-align: center;
+      color: #c9b896;
+      font-size: 0.85rem;
+      margin-top: -16px;
+      margin-bottom: 20px;
+      letter-spacing: 0.05em;
+    }
+
+    /* ===== ゲーム画面（シーン）の共通スタイル ===== */
+    /*
+      ゲームは「画面」を切り替えて進めます。
+      最初は1画面だけ見せて、他は display: none で隠します。
+      JavaScript で「隠す」「見せる」を切り替えます。
+    */
+    .scene {
+      background: rgba(20, 20, 20, 0.85);
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      border-radius: 8px;
+      padding: 30px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    /* 
+      .hidden クラスが付いている要素は非表示にする
+      JavaScript で classList.add("hidden") / remove("hidden") して使う
+    */
+    .hidden {
+      display: none;
+    }
+
+    /* ストーリーテキスト（状況説明） */
+    .story-text {
+      color: #d4cfc0;
+      margin-bottom: 24px;
+      font-size: 1rem;
+    }
+
+    .story-text strong {
+      color: #f5e6a3;
+    }
+
+    /* 進行状況バー（ステージ表示） */
+    .progress-bar {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .progress-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: rgba(212, 175, 55, 0.2);
+      border: 1px solid rgba(212, 175, 55, 0.4);
+    }
+
+    /* クリアしたステージのドットは金色に光る */
+    .progress-dot.active {
+      background: #d4af37;
+      box-shadow: 0 0 8px rgba(212, 175, 55, 0.6);
+    }
+
+    /* 問題文 */
+    .question {
+      color: #f5e6a3;
+      font-size: 1.15rem;
+      margin-bottom: 20px;
+      padding: 16px;
+      background: rgba(30, 30, 30, 0.6);
+      border-left: 4px solid #d4af37;
+      border-radius: 0 6px 6px 0;
+    }
+
+    /* 選択肢ボタンを並べるエリア */
+    .choices {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 選択肢ボタン */
+    .choice-btn {
+      background: rgba(30, 30, 30, 0.8);
+      color: #f5f0e6;
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      border-radius: 6px;
+      padding: 14px 18px;
+      font-size: 1rem;
+      font-family: inherit;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .choice-btn:hover {
+      background: rgba(212, 175, 55, 0.15);
+      border-color: #d4af37;
+    }
+
+    /* メインボタン（スタート・次へ・トップへ戻る） */
+    .main-btn {
+      display: inline-block;
+      background: linear-gradient(135deg, #f5e6a3, #d4af37, #b8860b);
+      color: #0a0a0a;
+      border: none;
+      border-radius: 6px;
+      padding: 14px 32px;
+      font-size: 1.05rem;
+      font-weight: bold;
+      font-family: inherit;
+      cursor: pointer;
+      letter-spacing: 0.08em;
+      box-shadow: 0 4px 15px rgba(212, 175, 55, 0.3);
+      transition: transform 0.2s;
+    }
+
+    .main-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .btn-center {
+      text-align: center;
+      margin-top: 20px;
+    }
+
+    /* 正解・不正解のメッセージ */
+    .message {
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+
+    /* 正解メッセージ（緑がかった金） */
+    .message.correct {
+      background: rgba(212, 175, 55, 0.15);
+      border: 1px solid #d4af37;
+      color: #f5e6a3;
+    }
+
+    /* 不正解メッセージ（赤っぽい） */
+    .message.wrong {
+      background: rgba(180, 60, 60, 0.2);
+      border: 1px solid rgba(200, 80, 80, 0.5);
+      color: #f0c0c0;
+    }
+
+    /* 脱出成功画面 */
+    .victory-title {
+      font-size: 1.8rem;
+      color: #f5e6a3;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .victory-text {
+      text-align: center;
+      color: #d4cfc0;
+      margin-bottom: 24px;
+    }
+
+    /* 暗号入力欄（ステージ3で使う） */
+    .code-input {
+      width: 100%;
+      max-width: 200px;
+      display: block;
+      margin: 0 auto 16px;
+      padding: 12px;
+      font-size: 1.2rem;
+      text-align: center;
+      background: rgba(30, 30, 30, 0.8);
+      color: #f5e6a3;
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      border-radius: 6px;
+      font-family: inherit;
+    }
+
+    footer {
+      text-align: center;
+      padding: 24px;
+      color: #8a8272;
+      font-size: 0.85rem;
+    }
+
+    footer a {
+      color: #d4af37;
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    #scrollBar {
+      position: fixed;
+      top: 0; left: 0;
+      height: 4px; width: 0%;
+      background: linear-gradient(90deg, #b8860b, #f5e6a3, #d4af37);
+      z-index: 1000;
+      transition: width 0.1s;
+    }
+
+    @keyframes heroFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    @keyframes shineMove {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    @keyframes titleShine {
+      to { background-position: 200% center; }
+    }
+
+    @keyframes sceneIn {
+      from { opacity: 0; transform: translateY(20px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes dotPulse {
+      0%, 100% { box-shadow: 0 0 4px rgba(212, 175, 55, 0.3); }
+      50% { box-shadow: 0 0 14px rgba(212, 175, 55, 0.8); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    @keyframes victoryPop {
+      0% { transform: scale(0.5); opacity: 0; }
+      70% { transform: scale(1.05); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    header.reveal, .scene-start-wrap.reveal {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.7s, transform 0.7s;
+    }
+
+    header.reveal.visible, .scene-start-wrap.reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    h1 {
+      background-size: 200% auto;
+      animation: titleShine 3s linear infinite;
+    }
+
+    .hero-wrap {
+      position: relative;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .game-hero-image {
+      animation: heroFloat 4s ease-in-out infinite;
+    }
+
+    .hero-shine {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(105deg, transparent 40%, rgba(255, 120, 50, 0.12) 50%, transparent 60%);
+      animation: shineMove 4s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    .scene.scene-enter {
+      animation: sceneIn 0.5s ease;
+    }
+
+    .scene.shake {
+      animation: shake 0.4s ease;
+    }
+
+    .progress-dot.active {
+      animation: dotPulse 1.5s ease-in-out infinite;
+    }
+
+    .choice-btn {
+      transition: background 0.2s, border-color 0.2s, transform 0.2s;
+    }
+
+    .choice-btn:hover {
+      transform: translateX(6px);
+    }
+
+    .question {
+      animation: sceneIn 0.4s ease;
+    }
+
+    .victory-title {
+      animation: victoryPop 0.6s ease;
+    }
+
+    .main-btn {
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .main-btn:hover {
+      box-shadow: 0 6px 22px rgba(212, 175, 55, 0.45);
+    }
+
+    .code-input:focus {
+      outline: none;
+      border-color: #d4af37;
+      box-shadow: 0 0 12px rgba(212, 175, 55, 0.4);
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="scrollBar"></div>
+
+  <div class="container">
+
+    <header class="reveal">
+      <h1>本能寺からの脱出ゲーム</h1>
+      <p class="subtitle">— 炎の中、知恵で生き延びろ —</p>
+    </header>
+
+    <!-- ========================================
+         シーン0：オープニング（最初に表示される画面）
+         id="scene-start" → JavaScript からこの画面を操作する
+    ======================================== -->
+    <div id="scene-start" class="scene scene-start-wrap reveal">
+      <div class="hero-wrap">
+      <img
+        src="assets/honnoji-top.png"
+        alt="炎上する本能寺のドット絵。本堂と塔が燃え、夜の京都に煙が上がっている。"
+        class="game-hero-image photo-zoom"
+        data-caption="天正10年6月2日 — 本能寺、炎上 —"
+      >
+      <div class="hero-shine"></div>
+      </div>
+      <p class="game-hero-caption">天正10年6月2日 — 本能寺、炎上 —</p>
+      <p class="photo-zoom-hint">画像をクリックで拡大</p>
+
+      <p class="story-text">
+        天正10年（1582年）6月2日、京都・<strong>本能寺</strong>。<br>
+        あなたは織田信長の家臣。突然、明智光秀の軍勢が寺を包囲した！<br>
+        炎が上がり、出口は封鎖されている……。<br><br>
+        <strong>歴史の知識</strong>を使ってクイズを解き、3つの関門を突破して脱出しよう！
+      </p>
+      <div class="btn-center">
+        <!-- 
+          onclick="startGame()" 
+          → ボタンがクリックされたら startGame() 関数を実行する
+          関数（function）は JavaScript で「命令のまとまり」
+        -->
+        <button class="main-btn" onclick="startGame()">ゲームスタート</button>
+      </div>
+    </div>
+
+    <!-- ========================================
+         シーン1：第1関門クイズ
+    ======================================== -->
+    <div id="scene-1" class="scene hidden">
+      <!-- 進行状況（3つの丸。active = 今いるステージ） -->
+      <div class="progress-bar">
+        <div class="progress-dot active" id="dot-1"></div>
+        <div class="progress-dot" id="dot-2"></div>
+        <div class="progress-dot" id="dot-3"></div>
+      </div>
+
+      <p class="story-text">
+        【第1関門】正門前に<strong>暗号の札</strong>が掛けられている。<br>
+        「謀反を起こした武将の名を知る者だけ通れ」
+      </p>
+
+      <p class="question">本能寺の変で、信長に謀反を起こした武将は誰？</p>
+
+      <div class="choices">
+        <!-- 
+          onclick="checkAnswer(1, 'A', false)"
+          引数（ひきすう）の意味：
+          1 → ステージ番号
+          'A' → 選んだ選択肢
+          false → 正解かどうか（false = 不正解）
+        -->
+        <button class="choice-btn" onclick="checkAnswer(1, 'A', false)">A. 豊臣秀吉</button>
+        <button class="choice-btn" onclick="checkAnswer(1, 'B', true)">B. 明智光秀</button>
+        <button class="choice-btn" onclick="checkAnswer(1, 'C', false)">C. 武田信玄</button>
+        <button class="choice-btn" onclick="checkAnswer(1, 'D', false)">D. 徳川家康</button>
+      </div>
+
+      <!-- メッセージ表示エリア（最初は空。JavaScript が文字を入れる） -->
+      <div id="message-1"></div>
+    </div>
+
+    <!-- ========================================
+         シーン2：第2関門クイズ
+    ======================================== -->
+    <div id="scene-2" class="scene hidden">
+      <div class="progress-bar">
+        <div class="progress-dot active" id="dot-1b"></div>
+        <div class="progress-dot active" id="dot-2b"></div>
+        <div class="progress-dot" id="dot-3b"></div>
+      </div>
+
+      <p class="story-text">
+        【第2関門】回廊の壁に<strong>古い絵</strong>が描かれている。<br>
+        「信長の大勝負を知る者だけ、先へ進め」
+      </p>
+
+      <p class="question">織田信長が、わずか2千5百人で今川義元の大軍（約2万5千人）に勝った戦いは？</p>
+
+      <div class="choices">
+        <button class="choice-btn" onclick="checkAnswer(2, 'A', true)">A. 桶狭間の戦い</button>
+        <button class="choice-btn" onclick="checkAnswer(2, 'B', false)">B. 長篠の戦い</button>
+        <button class="choice-btn" onclick="checkAnswer(2, 'C', false)">C. 関ヶ原の戦い</button>
+        <button class="choice-btn" onclick="checkAnswer(2, 'D', false)">D. 川中島の戦い</button>
+      </div>
+
+      <div id="message-2"></div>
+    </div>
+
+    <!-- ========================================
+         シーン3：第3関門（暗号入力）
+    ======================================== -->
+    <div id="scene-3" class="scene hidden">
+      <div class="progress-bar">
+        <div class="progress-dot active"></div>
+        <div class="progress-dot active"></div>
+        <div class="progress-dot active"></div>
+      </div>
+
+      <p class="story-text">
+        【第3関門・最終関門】出口の扉に<strong>数字の錠</strong>がかかっている！<br>
+        「本能寺の変が起きた年を入力せよ」
+      </p>
+
+      <p class="question">本能寺の変は何年に起きた？（4桁の数字を入力）</p>
+
+      <!-- 
+        input タグ：ユーザーが文字や数字を入力できる欄
+        type="text" → 文字入力（数字もOK）
+        id="code-input" → JavaScript から値を読み取るための名前
+        placeholder → 入力欄に薄く表示されるヒント文字
+      -->
+      <input type="text" id="code-input" class="code-input" placeholder="例：1582" maxlength="4">
+
+      <div class="btn-center">
+        <button class="main-btn" onclick="checkCode()">錠を開ける</button>
+      </div>
+
+      <div id="message-3"></div>
+    </div>
+
+    <!-- ========================================
+         シーン4：脱出成功！
+    ======================================== -->
+    <div id="scene-clear" class="scene hidden">
+      <p class="victory-title">脱出成功！</p>
+      <p class="victory-text">
+        見事、3つの関門を突破した！<br>
+        あなたは炎上する本能寺から無事に逃げ出した。<br><br>
+        歴史の知識が、命を救ったのだ……。<br>
+        織田信長の歴史、よく勉強できましたね！
+      </p>
+      <div class="btn-center">
+        <!-- index.html に戻るリンク -->
+        <a href="index.html" class="main-btn">トップページへ戻る</a>
+      </div>
+    </div>
+
+    <footer>
+      <a href="index.html">← 歴史紹介ページに戻る</a>
+    </footer>
+
+  </div>
+
+  <!-- 
+    ========================================
+    JavaScript（ジャバスクリプト）
+    ========================================
+    HTML = 骨組み、CSS = 見た目、JavaScript = 動き・操作
+    
+    <script>タグの中に書く。
+    ボタンを押したら画面が変わる、正解かチェックする、など
+    「インタラクティブ（双方向）」な機能を作る言語。
+  -->
+  <script>
+    /*
+      変数（へんすう）= データを入れておく「箱」
+      let currentStage = 0;
+      → currentStage という箱に 0 を入れておく
+      → 今どのステージにいるかを覚えておくために使う
+    */
+    let currentStage = 0;
+
+    /*
+      関数 startGame() = 「ゲームスタート」ボタンが押されたときの処理
+      function 関数名() { ... } の形で書く
+    */
+    function startGame() {
+      // オープニング画面を隠す
+      hideScene("scene-start");
+      // 第1関門を表示する
+      showScene("scene-1");
+      currentStage = 1;
+    }
+
+    /*
+      画面を隠す関数
+      document.getElementById("id名") → HTML の id="..." の要素を取得
+      classList.add("hidden") → hidden クラスを追加（CSS で display:none になる）
+    */
+    function hideScene(sceneId) {
+      document.getElementById(sceneId).classList.add("hidden");
+    }
+
+    /*
+      画面を表示する関数
+      classList.remove("hidden") → hidden クラスを外す（表示される）
+    */
+    function showScene(sceneId) {
+      const el = document.getElementById(sceneId);
+      el.classList.remove("hidden");
+      el.classList.remove("scene-enter");
+      void el.offsetWidth;
+      el.classList.add("scene-enter");
+    }
+
+    /*
+      クイズの正解チェック関数
+      stage → 何問目か
+      choice → 選んだ答え（A,B,C,D）
+      isCorrect → true なら正解、false なら不正解
+    */
+    function checkAnswer(stage, choice, isCorrect) {
+      // メッセージを表示する場所を取得
+      // "message-" + stage → "message-1" や "message-2" という id になる
+      const messageArea = document.getElementById("message-" + stage);
+
+      if (isCorrect) {
+        // 正解のとき
+        messageArea.innerHTML =
+          '<div class="message correct">正解！ 関門が開いた！ 次の部屋へ進もう……</div>';
+
+        // setTimeout = 「○秒後にこの処理を実行」
+        // 1500 = 1.5秒（ミリ秒単位。1000ミリ秒 = 1秒）
+        setTimeout(function () {
+          goToNextStage(stage);
+        }, 1500);
+
+      } else {
+        messageArea.innerHTML =
+          '<div class="message wrong">不正解…… もう一度考えてみよう！ index.html の歴史コーナーも見返してみてね。</div>';
+        const scene = document.getElementById("scene-" + stage);
+        scene.classList.remove("shake");
+        void scene.offsetWidth;
+        scene.classList.add("shake");
+      }
+    }
+
+    /*
+      次のステージへ進む関数
+    */
+    function goToNextStage(currentStageNum) {
+      // 今の画面を隠す
+      hideScene("scene-" + currentStageNum);
+
+      if (currentStageNum === 1) {
+        // 第1関門クリア → 第2関門へ
+        showScene("scene-2");
+        currentStage = 2;
+      } else if (currentStageNum === 2) {
+        // 第2関門クリア → 第3関門へ
+        showScene("scene-3");
+        currentStage = 3;
+      }
+    }
+
+    /*
+      第3関門：暗号（年号）のチェック
+    */
+    function checkCode() {
+      // input 欄に入力された値を取得
+      // .value → 入力欄の中身
+      const input = document.getElementById("code-input").value;
+      const messageArea = document.getElementById("message-3");
+
+      // 正解は 1582 年
+      if (input === "1582") {
+        messageArea.innerHTML =
+          '<div class="message correct">カチャッ…… 錠が開いた！</div>';
+
+        setTimeout(function () {
+          hideScene("scene-3");
+          showScene("scene-clear");
+        }, 1500);
+
+      } else {
+        messageArea.innerHTML =
+          '<div class="message wrong">錠が開かない…… 本能寺の変の年を思い出そう！（ヒント：1582年）</div>';
+        const scene = document.getElementById("scene-3");
+        scene.classList.remove("shake");
+        void scene.offsetWidth;
+        scene.classList.add("shake");
+      }
+    }
+
+    window.addEventListener("scroll", function () {
+      const total = document.documentElement.scrollHeight - window.innerHeight;
+      document.getElementById("scrollBar").style.width =
+        (total > 0 ? window.scrollY / total : 0) * 100 + "%";
+    });
+
+    document.querySelectorAll(".reveal").forEach(function (el) {
+      el.classList.add("visible");
+    });
+  </script>
+  <script src="assets/photo-lightbox.js"></script>
+
+</body>
+</html>

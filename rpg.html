@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>スターダスト・プロトコル</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #050810;
+      color: #c8e0ff;
+      font-family: "Courier New", "MS Gothic", monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+    }
+    h1 {
+      font-size: clamp(1rem, 3vw, 1.5rem);
+      color: #00f0ff;
+      text-shadow: 0 0 8px rgba(0, 240, 255, 0.5);
+      letter-spacing: 0.15em;
+      margin-bottom: 4px;
+    }
+    .sub { font-size: 0.7rem; color: #5a7898; margin-bottom: 10px; }
+    #game-wrap {
+      position: relative;
+      border: 2px solid #1a3a5c;
+      box-shadow: 0 0 24px rgba(0, 180, 255, 0.15), inset 0 0 40px rgba(0, 0, 0, 0.5);
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+    #overlay {
+      position: absolute; inset: 0;
+      display: none; pointer-events: none;
+    }
+    #overlay.active { display: flex; pointer-events: auto; }
+    .dialog-box {
+      position: absolute; left: 8px; right: 8px; bottom: 8px;
+      background: rgba(8, 16, 32, 0.95);
+      border: 2px solid #00aacc;
+      padding: 10px 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      min-height: 72px;
+      cursor: pointer;
+    }
+    .dialog-name { color: #00f0ff; font-size: 11px; margin-bottom: 4px; }
+    .menu-panel {
+      position: absolute; inset: 0;
+      background: rgba(4, 8, 20, 0.92);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .menu-inner {
+      background: #0a1428; border: 2px solid #00aacc;
+      padding: 16px; min-width: 280px; max-width: 90%;
+      max-height: 90%; overflow-y: auto;
+    }
+    .menu-inner h2 { color: #00f0ff; font-size: 14px; margin-bottom: 10px; text-align: center; }
+    .menu-btn {
+      display: block; width: 100%; margin: 4px 0;
+      padding: 8px; background: #122040; border: 1px solid #2a5080;
+      color: #c8e0ff; font-family: inherit; font-size: 12px; cursor: pointer;
+    }
+    .menu-btn:hover, .menu-btn.selected { border-color: #00f0ff; color: #fff; background: #1a3060; }
+    .menu-btn:disabled { opacity: 0.4; cursor: default; }
+    .stat-line { font-size: 11px; margin: 3px 0; color: #8ab0d0; }
+    .stat-line span { color: #fff; }
+    .battle-ui {
+      position: absolute; inset: 0;
+      background: rgba(4, 8, 20, 0.92);
+      flex-direction: column;
+    }
+    #battle-canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      border-bottom: 2px solid #1a3a5c;
+    }
+    .battle-top { display: none; }
+    .battle-status {
+      display: flex; justify-content: space-between; gap: 8px;
+      padding: 6px 10px; background: rgba(0,0,0,0.45);
+      font-size: 10px; border-bottom: 1px solid #1a3a5c;
+    }
+    .battle-status span { color: #88ccff; }
+    .battle-status .enemy-name { color: #ff8899; }
+    .battle-log {
+      height: 72px; overflow-y: auto; padding: 8px 12px;
+      background: rgba(0,0,0,0.5); border-top: 2px solid #1a3a5c;
+      font-size: 11px;
+    }
+    .battle-log p { margin: 2px 0; }
+    .battle-log .dmg { color: #ff6688; }
+    .battle-log .heal { color: #66ffaa; }
+    .battle-log .info { color: #88ccff; }
+    .battle-actions { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; }
+    .battle-actions.busy { opacity: 0.45; pointer-events: none; }
+    .hint {
+      margin-top: 8px; font-size: 10px; color: #4a6888; text-align: center;
+    }
+    .title-screen {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, #0a1020, #050810);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .title-screen h2 { color: #00f0ff; font-size: 18px; margin-bottom: 16px; text-align: center; }
+    .title-screen input {
+      background: #0a1428; border: 1px solid #2a5080; color: #fff;
+      padding: 8px 12px; font-family: inherit; margin-bottom: 12px; width: 200px;
+    }
+    .class-pick { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 12px; }
+    .class-pick button {
+      padding: 8px 12px; background: #122040; border: 1px solid #2a5080;
+      color: #c8e0ff; font-family: inherit; font-size: 11px; cursor: pointer;
+    }
+    .class-pick button.on { border-color: #00f0ff; background: #1a3060; }
+    .ending-screen {
+      position: absolute; inset: 0;
+      background: rgba(4, 8, 20, 0.96);
+      flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; text-align: center;
+    }
+    .ending-screen h2 { color: #ffd700; font-size: 16px; margin-bottom: 12px; }
+    .ending-screen p { font-size: 12px; line-height: 1.7; max-width: 400px; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <h1>スターダスト・プロトコル</h1>
+  <p class="sub">軌道ステーション・オメガ — 墜落した星間通信を取り戻せ</p>
+  <div id="game-wrap">
+    <canvas id="game" width="768" height="576"></canvas>
+    <div id="overlay">
+      <div id="title-screen" class="title-screen">
+        <h2>STARDUST PROTOCOL</h2>
+        <input id="inp-name" maxlength="10" placeholder="パイロット名" value="アキラ">
+        <div class="class-pick" id="class-pick"></div>
+        <button class="menu-btn" id="btn-new" style="width:auto;padding:10px 24px">新任務開始</button>
+        <button class="menu-btn" id="btn-load" style="width:auto;padding:10px 24px;margin-top:6px">セーブデータ読込</button>
+      </div>
+      <div id="dialog" class="dialog-box" style="display:none">
+        <div class="dialog-name" id="dlg-name"></div>
+        <div id="dlg-text"></div>
+      </div>
+      <div id="menu" class="menu-panel" style="display:none"></div>
+      <div id="battle" class="battle-ui" style="display:none">
+        <canvas id="battle-canvas" width="768" height="300"></canvas>
+        <div class="battle-status" id="battle-status"></div>
+        <div class="battle-log" id="battle-log"></div>
+        <div class="battle-actions" id="battle-actions"></div>
+      </div>
+      <div id="ending" class="ending-screen" style="display:none">
+        <h2 id="end-title"></h2>
+        <p id="end-text"></p>
+        <button class="menu-btn" id="btn-retry" style="width:auto">タイトルへ</button>
+      </div>
+    </div>
+  </div>
+  <p class="hint">移動: 矢印 / WASD　|　決定: Z / Enter / Space　|　メニュー: X / Esc　|　走る: Shift</p>
+
+<script>
+(() => {
+  const TILE = 16, SCALE = 3, TW = 16, TH = 12;
+  const CW = TW * TILE * SCALE, CH = TH * TILE * SCALE;
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  canvas.width = CW; canvas.height = CH;
+  ctx.imageSmoothingEnabled = false;
+
+  const SAVE_KEY = "stardust-protocol-save-v1";
+
+  const CLASSES = {
+    soldier: { name: "兵士", hp: 100, mp: 12, atk: 14, def: 10, spd: 8, sprite: "soldier" },
+    engineer: { name: "技師", hp: 75, mp: 28, atk: 9, def: 7, spd: 10, sprite: "engineer" },
+    scout: { name: "斥候", hp: 85, mp: 18, atk: 12, def: 6, spd: 14, sprite: "scout" }
+  };
+
+  const EQUIP = {
+    pulse_knife: { name: "パルスナイフ", slot: "weapon", atk: 4, price: 80 },
+    plasma_rifle: { name: "プラズマライフル", slot: "weapon", atk: 10, price: 220 },
+    ion_blade: { name: "イオンブレード", slot: "weapon", atk: 16, price: 450 },
+    jumpsuit: { name: "作業服", slot: "armor", def: 3, hp: 10, price: 60 },
+    combat_suit: { name: "戦闘スーツ", slot: "armor", def: 8, hp: 25, price: 180 },
+    power_armor: { name: "パワーアーマー", slot: "armor", def: 14, hp: 45, price: 380 },
+    shield_chip: { name: "シールドチップ", slot: "acc", def: 4, price: 120 },
+    turbo_unit: { name: "ターボユニット", slot: "acc", spd: 5, price: 150 },
+    regen_patch: { name: "再生パッチ", slot: "acc", regen: 3, price: 200 }
+  };
+
+  const ITEMS = {
+    medkit: { name: "メディキット", heal: 45 },
+    battery: { name: "バッテリー", mp: 20 },
+    grenade: { name: "EMPグレネード", dmg: 55 }
+  };
+
+  const COMPANIONS = {
+    lux: {
+      id: "lux", name: "LUX", title: "AIホログラム",
+      hp: 60, mp: 35, atk: 8, def: 5, spd: 12, sprite: "lux",
+      recruitMap: "colony", recruitX: 18, recruitY: 5
+    },
+    rex: {
+      id: "rex", name: "REX", title: "傭兵",
+      hp: 110, mp: 8, atk: 16, def: 9, spd: 9, sprite: "rex",
+      recruitMap: "ruins", recruitX: 4, recruitY: 8
+    }
+  };
+
+  const ENEMIES = {
+    drone: { name: "監視ドローン", sprite: "drone", hp: 35, atk: 8, def: 3, exp: 15, cr: 12 },
+    mutant: { name: "変異体", sprite: "mutant", hp: 52, atk: 11, def: 4, exp: 22, cr: 18 },
+    robot: { name: "旧型ロボ", sprite: "robot", hp: 70, atk: 13, def: 8, exp: 30, cr: 25 },
+    soldier_e: { name: "反乱兵", sprite: "soldier_e", hp: 85, atk: 15, def: 7, exp: 35, cr: 30 },
+    boss_core: { name: "コア・ヴォイド", sprite: "boss", hp: 220, atk: 20, def: 12, exp: 0, cr: 0, boss: true }
+  };
+
+  // Tile: . floor, # wall, ~ water hazard, D door, T terminal(save), S shop, C chest, N npc marker, 1-9 warp
+  const MAPS = {
+    colony: {
+      name: "コロニー区画",
+      data: [
+        "####################",
+        "#......S...........#",
+        "#..####....####....#",
+        "#..#..#....#..#....#",
+        "#..#..######..#..N.#",
+        "#..#...........#...#",
+        "#..######..######..#",
+        "#........T.........#",
+        "#....####..####....#",
+        "#....#.........#...#",
+        "#....#....##...#...#",
+        "####D#####..####D###"
+      ],
+      warps: { "D1": { map: "ruins", x: 1, y: 5 }, "D2": { map: "ruins", x: 1, y: 6 } },
+      npcs: [
+        { x: 18, y: 5, id: "lux", lines: ["LUX", "パイロット、通信が復旧したわ。", "私をコアに接続すれば、ステーション全体を制御できる。", "一緒に行きましょう。"], recruit: "lux" },
+        { x: 10, y: 7, id: "terminal", lines: ["SYSTEM", "セーブポイント。データを記録します。"], save: true }
+      ],
+      chests: [{ x: 15, y: 2, item: "medkit", count: 2, got: false }],
+      encounters: ["drone", "drone", "mutant"],
+      encounterRate: 0.12
+    },
+    ruins: {
+      name: "廃墟都市",
+      data: [
+        "####################",
+        "#..................#",
+        "#..####..~~~~..####.",
+        "#..#..#..~~~~..#...#",
+        "#..#..####..####...#",
+        "D..........N.......#",
+        "#..####..####..####.",
+        "#..#..#..#..#..#...#",
+        "#..#..####..#..#...#",
+        "#...........#..#...#",
+        "#..########.#..#...#",
+        "####D#####..####D###"
+      ],
+      warps: { "D1": { map: "colony", x: 17, y: 10 }, "D2": { map: "lab", x: 1, y: 5 } },
+      npcs: [
+        { x: 11, y: 5, id: "rex", lines: ["REX", "お前もコアを狙いに来たのか。", "金より、生还の方が大事だ。", "一緒に行ってやるよ。"], recruit: "rex" },
+        { x: 5, y: 9, id: "hermit", lines: ["生存者", "研究施設に「星の鍵」があるらしい。", "企業の端末をハックすれば、別ルートも…"] }
+      ],
+      chests: [
+        { x: 17, y: 2, equip: "plasma_rifle", got: false },
+        { x: 3, y: 9, item: "battery", count: 1, got: false }
+      ],
+      encounters: ["mutant", "mutant", "robot", "soldier_e"],
+      encounterRate: 0.16
+    },
+    lab: {
+      name: "研究施設",
+      data: [
+        "####################",
+        "#..C...............#",
+        "#..####..####..####",
+        "#..#..#..#..#..#..#",
+        "#..#..####..####..#",
+        "D..................#",
+        "#..####..####..####",
+        "#..#..#..#..#..#..#",
+        "#..#..####..####..#",
+        "#........N.........#",
+        "#..####..####..####",
+        "####D#####..####D###"
+      ],
+      warps: { "D1": { map: "ruins", x: 17, y: 10 }, "D2": { map: "station", x: 1, y: 6 } },
+      npcs: [
+        { x: 10, y: 9, id: "director", lines: ["研究長", "コアは星間通信の心臓だ。", "企業に渡せば、全員救済される…", "それとも、あなたが自由に使うのか？"],
+          choice: [
+            { text: "企業に協力する", flag: "corp" },
+            { text: "通信を解放する", flag: "free" }
+          ]
+        }
+      ],
+      chests: [
+        { x: 3, y: 1, equip: "power_armor", got: false },
+        { x: 14, y: 1, item: "grenade", count: 1, got: false }
+      ],
+      encounters: ["robot", "robot", "soldier_e"],
+      encounterRate: 0.14
+    },
+    station: {
+      name: "軌道ステーション中枢",
+      data: [
+        "####################",
+        "#..................#",
+        "#..####..####..####",
+        "#..#..#..#..#..#..#",
+        "#..#..####..####..#",
+        "#..................#",
+        "#..####........####",
+        "#..#..#........#..#",
+        "#..#..#........#..#",
+        "#..####..####..####",
+        "#..T....N..........#",
+        "####################"
+      ],
+      warps: {},
+      npcs: [
+        { x: 5, y: 10, id: "terminal", lines: ["SYSTEM", "最終セーブポイント。"], save: true },
+        { x: 10, y: 10, id: "escape", lines: ["SYSTEM", "脱出ポッドが起動可能です。", "コアを放置して脱出しますか？"],
+          choice: [
+            { text: "脱出する", flag: "escape" },
+            { text: "戦い続ける", flag: "fight" }
+          ]
+        }
+      ],
+      boss: { x: 10, y: 6, enemy: "boss_core", beaten: false },
+      encounters: ["soldier_e"],
+      encounterRate: 0.08
+    }
+  };
+
+  let selectedClass = "soldier";
+  let mode = "title";
+  let player = null;
+  let party = [];
+  let inventory = { medkit: 3, battery: 1, grenade: 0 };
+  let equipment = { weapon: null, armor: null, acc: null };
+  let credits = 100;
+  let flags = {};
+  let currentMap = "colony";
+  let px = 5, py = 5;
+  let facing = "down";
+  let moving = false;
+  let moveProgress = 0;
+  let moveFrom = null, moveTo = null;
+  let dialogQueue = [];
+  let dialogCb = null;
+  let stepCount = 0;
+  let keys = {};
+  let menuOpen = false;
+  let battle = null;
+  let battleBusy = false;
+  let battleCanvas = null;
+  let battleCtx = null;
+  let battleAnimId = null;
+  let mapState = {}; // chest got, boss beaten per save
+  let animFrame = 0;
+  let encounterCooldown = 0;
+
+  function initMapState() {
+    mapState = {};
+    for (const [id, m] of Object.entries(MAPS)) {
+      mapState[id] = {
+        chests: (m.chests || []).map(c => ({ ...c })),
+        bossBeaten: false,
+        recruited: {}
+      };
+    }
+  }
+
+  function makePlayer(name, clsId) {
+    const c = CLASSES[clsId];
+    return {
+      name, classId: clsId, level: 1, exp: 0, expNext: 25,
+      baseHp: c.hp, baseMp: c.mp, baseAtk: c.atk, baseDef: c.def, baseSpd: c.spd,
+      hp: c.hp, mp: c.mp, equip: { weapon: null, armor: null, acc: null },
+      alive: true
+    };
+  }
+
+  function getStats(unit) {
+    let atk = unit.baseAtk ?? unit.atk ?? 10;
+    let def = unit.baseDef ?? unit.def ?? 5;
+    let spd = unit.baseSpd ?? unit.spd ?? 8;
+    let maxHp = unit.baseHp ?? unit.hp ?? 80;
+    let maxMp = unit.baseMp ?? unit.mp ?? 15;
+    const eq = unit.equip || {};
+    for (const id of Object.values(eq)) {
+      if (!id || !EQUIP[id]) continue;
+      const e = EQUIP[id];
+      atk += e.atk || 0; def += e.def || 0; spd += e.spd || 0;
+      maxHp += e.hp || 0;
+    }
+    return { atk, def, spd, maxHp, maxMp };
+  }
+
+  function refreshUnitHp(unit) {
+    const s = getStats(unit);
+    unit.maxHp = s.maxHp;
+    unit.maxMp = s.maxMp;
+    if (unit.hp > unit.maxHp) unit.hp = unit.maxHp;
+    if (unit.mp > unit.maxMp) unit.mp = unit.maxMp;
+  }
+
+  function getPartyUnits() {
+    return [player, ...party.filter(p => p.alive !== false)];
+  }
+
+  function serialize() {
+    return JSON.stringify({
+      player, party, inventory, credits, flags, currentMap, px, py,
+      stepCount, mapState, selectedClass: player.classId
+    });
+  }
+
+  function deserialize(data) {
+    const s = JSON.parse(data);
+    player = s.player;
+    party = s.party || [];
+    inventory = s.inventory;
+    credits = s.credits;
+    flags = s.flags || {};
+    currentMap = s.currentMap;
+    px = s.px; py = s.py;
+    stepCount = s.stepCount || 0;
+    mapState = s.mapState;
+    selectedClass = s.selectedClass;
+  }
+
+  function saveGame(showMsg = true) {
+    localStorage.setItem(SAVE_KEY, serialize());
+    if (showMsg) showDialog([["SYSTEM", "データを保存しました。"]], () => {});
+  }
+
+  function loadGame() {
+    const d = localStorage.getItem(SAVE_KEY);
+    if (!d) return false;
+    deserialize(d);
+    return true;
+  }
+
+  // --- Pixel drawing ---
+  const PAL = {
+    floor: ["#1a2840", "#243450"],
+    wall: ["#0a1020", "#3a5070", "#5a7898"],
+    water: ["#0a3050", "#1088cc"],
+    door: ["#2a4060", "#00aacc"],
+    term: ["#203050", "#00ffaa"],
+    shop: ["#403020", "#ffaa00"],
+    chest: ["#604020", "#ffcc44"],
+    player: { soldier: ["#4488cc", "#88ccff", "#224466"], engineer: ["#cc8844", "#ffcc66", "#664422"], scout: ["#44cc88", "#88ffaa", "#226644"] },
+    lux: ["#aa66ff", "#dd99ff", "#6633aa"],
+    rex: ["#cc4444", "#ff8866", "#662222"],
+    drone: ["#888888", "#aaaaaa", "#444444"],
+    mutant: ["#44aa44", "#88ff44", "#226622"],
+    robot: ["#6688aa", "#aaccee", "#334455"],
+    soldier_e: ["#aa4444", "#ff6666", "#552222"],
+    boss: ["#6600cc", "#ff00ff", "#330066"]
+  };
+
+  function drawTile(x, y, type, tick) {
+    const sx = x * TILE * SCALE, sy = y * TILE * SCALE;
+    const pal = PAL[type] || PAL.floor;
+    ctx.fillStyle = pal[0];
+    ctx.fillRect(sx, sy, TILE * SCALE, TILE * SCALE);
+    if (type === "floor") {
+      ctx.fillStyle = ((x + y) % 2 === 0) ? pal[0] : pal[1];
+      ctx.fillRect(sx, sy, TILE * SCALE, TILE * SCALE);
+      ctx.fillStyle = "rgba(0,200,255,0.04)";
+      ctx.fillRect(sx + 2, sy + 2, TILE * SCALE - 4, 1);
+    } else if (type === "wall") {
+      ctx.fillStyle = pal[1];
+      ctx.fillRect(sx, sy, TILE * SCALE, TILE * SCALE);
+      ctx.fillStyle = pal[2];
+      ctx.fillRect(sx + 2, sy + 2, TILE * SCALE - 4, TILE * SCALE - 4);
+      ctx.fillStyle = pal[0];
+      ctx.fillRect(sx + 4, sy + 4, TILE * SCALE - 8, TILE * SCALE - 8);
+    } else if (type === "water") {
+      ctx.fillStyle = pal[tick % 2];
+      ctx.fillRect(sx, sy, TILE * SCALE, TILE * SCALE);
+    } else if (type === "door") {
+      ctx.fillStyle = pal[0]; ctx.fillRect(sx + 4, sy, TILE * SCALE - 8, TILE * SCALE);
+      ctx.fillStyle = pal[1]; ctx.fillRect(sx + 8, sy + 8, TILE * SCALE - 16, TILE * SCALE - 16);
+    } else if (type === "term") {
+      ctx.fillStyle = pal[0]; ctx.fillRect(sx + 2, sy + 4, TILE * SCALE - 4, TILE * SCALE - 8);
+      ctx.fillStyle = pal[1]; ctx.fillRect(sx + 6, sy + 8, TILE * SCALE - 12, 4);
+    } else if (type === "shop") {
+      ctx.fillStyle = pal[0]; ctx.fillRect(sx + 2, sy + 2, TILE * SCALE - 4, TILE * SCALE - 4);
+      ctx.fillStyle = pal[1]; ctx.fillRect(sx + 6, sy + 6, TILE * SCALE - 12, TILE * SCALE - 12);
+    } else if (type === "chest") {
+      ctx.fillStyle = pal[0]; ctx.fillRect(sx + 3, sy + 6, TILE * SCALE - 6, TILE * SCALE - 10);
+      ctx.fillStyle = pal[1]; ctx.fillRect(sx + 5, sy + 4, TILE * SCALE - 10, 4);
+    }
+  }
+
+  function drawSprite(tx, ty, kind, tick, offsetY = 0) {
+    const pal = typeof kind === "string" ? (PAL[kind] || PAL.player.soldier) : kind;
+    const baseX = tx * TILE * SCALE + TILE * SCALE / 2;
+    const baseY = ty * TILE * SCALE + TILE * SCALE - 2 + offsetY;
+    const bob = Math.sin(tick * 0.15) * (moving ? 0 : 1.5);
+
+    // shadow
+    ctx.fillStyle = "rgba(0,0,0,0.4)";
+    ctx.beginPath();
+    ctx.ellipse(baseX, baseY + 2, 6 * SCALE / 3, 2 * SCALE / 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const colors = Array.isArray(pal) ? pal : pal;
+    const c1 = colors[0], c2 = colors[1] || colors[0], c3 = colors[2] || colors[0];
+    const s = SCALE;
+
+    // body
+    ctx.fillStyle = c1;
+    ctx.fillRect(baseX - 4 * s / 3, baseY - 10 * s / 3 + bob, 8 * s / 3, 8 * s / 3);
+    // head
+    ctx.fillStyle = c2;
+    ctx.fillRect(baseX - 3 * s / 3, baseY - 14 * s / 3 + bob, 6 * s / 3, 5 * s / 3);
+    // legs
+    ctx.fillStyle = c3;
+    const legOff = moving && tick % 8 < 4 ? 1 : 0;
+    ctx.fillRect(baseX - 3 * s / 3, baseY - 3 * s / 3 + bob, 2 * s / 3, 3 * s / 3 + legOff);
+    ctx.fillRect(baseX + 1 * s / 3, baseY - 3 * s / 3 + bob, 2 * s / 3, 3 * s / 3 - legOff);
+
+    if (kind === "boss") {
+      ctx.fillStyle = "#ff00ff";
+      ctx.fillRect(baseX - 6 * s / 3, baseY - 18 * s / 3 + bob, 12 * s / 3, 4 * s / 3);
+    }
+  }
+
+  function tileAt(map, x, y) {
+    if (x < 0 || y < 0 || x >= map.data[0].length || y >= map.data.length) return "#";
+    return map.data[y][x];
+  }
+
+  function isWalkable(ch, x, y) {
+    if (ch === "#") return false;
+    if (ch === "~") return false;
+    if (ch === "S" || ch === "T" || ch === "C" || ch === "N" || ch === "B") return true;
+    if (ch === "D" || ch === ".") return true;
+    return ch !== "#";
+  }
+
+  function getTileType(ch, mapId, x, y) {
+    if (ch === "#") return "wall";
+    if (ch === "~") return "water";
+    if (ch === "D") return "door";
+    if (ch === "T") return "term";
+    if (ch === "S") return "shop";
+    if (ch === "C") return "chest";
+    const ms = mapState[mapId];
+    if (ms) {
+      const chest = ms.chests.find(c => c.x === x && c.y === y);
+      if (chest && !chest.got && ch === ".") return "chest";
+    }
+    if (mapId === "station" && x === 10 && y === 6 && !mapState.station.bossBeaten) return "floor";
+    return "floor";
+  }
+
+  function renderField() {
+    const map = MAPS[currentMap];
+    const camX = Math.max(0, Math.min(px - Math.floor(TW / 2), map.data[0].length - TW));
+    const camY = Math.max(0, Math.min(py - Math.floor(TH / 2), map.data.length - TH));
+
+    ctx.fillStyle = "#050810";
+    ctx.fillRect(0, 0, CW, CH);
+
+    for (let dy = 0; dy < TH; dy++) {
+      for (let dx = 0; dx < TW; dx++) {
+        const mx = camX + dx, my = camY + dy;
+        const ch = tileAt(map, mx, my);
+        drawTile(dx, dy, getTileType(ch, currentMap, mx, my), animFrame);
+      }
+    }
+
+    // NPC markers
+    for (const npc of map.npcs || []) {
+      if (npc.recruit && mapState[currentMap].recruited[npc.recruit]) continue;
+      const dx = npc.x - camX, dy = npc.y - camY;
+      if (dx >= 0 && dx < TW && dy >= 0 && dy < TH) {
+        const comp = COMPANIONS[npc.recruit];
+        drawSprite(dx, dy, comp ? comp.sprite : "lux", animFrame);
+      }
+    }
+
+    // Boss
+    if (currentMap === "station" && !mapState.station.bossBeaten) {
+      const bx = 10 - camX, by = 6 - camY;
+      if (bx >= 0 && bx < TW && by >= 0 && by < TH) {
+        drawSprite(bx, by, "boss", animFrame);
+      }
+    }
+
+    // Party following sprites
+    let drawPx = px - camX, drawPy = py - camY;
+    if (moving && moveFrom && moveTo) {
+      const t = moveProgress;
+      drawPx = moveFrom.x + (moveTo.x - moveFrom.x) * t - camX;
+      drawPy = moveFrom.y + (moveTo.y - moveFrom.y) * t - camY;
+    }
+    const cls = CLASSES[player.classId];
+    drawSprite(drawPx, drawPy, cls.sprite, animFrame);
+
+    // HUD
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
+    ctx.fillRect(0, 0, CW, 22);
+    ctx.fillStyle = "#00f0ff";
+    ctx.font = `${11 * SCALE / 3}px monospace`;
+    ctx.fillText(`${MAPS[currentMap].name}  CR:${credits}  HP:${player.hp}/${getStats(player).maxHp}`, 8, 14);
+  }
+
+  function showOverlay(id) {
+    document.getElementById("overlay").classList.add("active");
+    ["title-screen", "dialog", "menu", "battle", "ending"].forEach(i => {
+      document.getElementById(i === "title-screen" ? "title-screen" : i).style.display = "none";
+    });
+    if (id) document.getElementById(id).style.display = id === "dialog" ? "block" : (id === "title-screen" ? "flex" : "flex");
+  }
+
+  function showDialog(lines, cb) {
+    dialogQueue = [...lines];
+    dialogCb = cb;
+    mode = "dialog";
+    showOverlay("dialog");
+    document.getElementById("dialog").style.display = "block";
+    nextDialogLine();
+  }
+
+  function nextDialogLine() {
+    if (!dialogQueue.length) {
+      document.getElementById("dialog").style.display = "none";
+      mode = "field";
+      const cb = dialogCb;
+      dialogCb = null;
+      cb?.();
+      return;
+    }
+    const [name, text] = dialogQueue.shift();
+    document.getElementById("dlg-name").textContent = name;
+    document.getElementById("dlg-text").textContent = text;
+  }
+
+  document.getElementById("dialog").onclick = nextDialogLine;
+
+  function startGame(loaded = false) {
+    if (!loaded) {
+      const name = document.getElementById("inp-name").value.trim() || "アキラ";
+      player = makePlayer(name, selectedClass);
+      party = [];
+      inventory = { medkit: 3, battery: 1, grenade: 0 };
+      credits = 100;
+      flags = {};
+      currentMap = "colony";
+      px = 5; py = 5;
+      stepCount = 0;
+      initMapState();
+    }
+    mode = "field";
+    document.getElementById("overlay").classList.add("active");
+    document.getElementById("title-screen").style.display = "none";
+    showDialog([["SYSTEM", `${player.name}、任務を開始せよ。`], ["SYSTEM", "コロニー区画から調査を開始。T=セーブ、S=ショップ。"]], () => {});
+  }
+
+  function tryMove(dx, dy) {
+    if (moving || mode !== "field" || menuOpen) return;
+    const map = MAPS[currentMap];
+    const nx = px + dx, ny = py + dy;
+    const ch = tileAt(map, nx, ny);
+    if (!isWalkable(ch, nx, ny)) return;
+
+    if (dx > 0) facing = "right";
+    if (dx < 0) facing = "left";
+    if (dy > 0) facing = "down";
+    if (dy < 0) facing = "up";
+
+    moving = true;
+    moveProgress = 0;
+    moveFrom = { x: px, y: py };
+    moveTo = { x: nx, y: ny };
+    const speed = keys["Shift"] ? 0.18 : 0.12;
+
+    function step() {
+      moveProgress += speed;
+      if (moveProgress >= 1) {
+        moving = false;
+        px = nx; py = ny;
+        stepCount++;
+        encounterCooldown = Math.max(0, encounterCooldown - 1);
+        onStep(ch);
+        return;
+      }
+      requestAnimationFrame(step);
+    }
+    step();
+  }
+
+  function onStep(ch) {
+    const map = MAPS[currentMap];
+
+    if (ch === "D") {
+      const doors = [];
+      for (let y = 0; y < map.data.length; y++) {
+        for (let x = 0; x < map.data[y].length; x++) {
+          if (map.data[y][x] === "D") doors.push({ x, y });
+        }
+      }
+      const idx = doors.findIndex(d => d.x === px && d.y === py);
+      const key = "D" + (idx + 1);
+      const warp = map.warps[key];
+      if (warp) {
+        currentMap = warp.map;
+        px = warp.x; py = warp.y;
+        showDialog([["SYSTEM", `${MAPS[currentMap].name}に移動。`]], () => {});
+      }
+      return;
+    }
+
+    if (ch === "T") { saveGame(); return; }
+
+    if (ch === "S") { openShop(); return; }
+
+    // Chests
+    const ms = mapState[currentMap];
+    for (const chest of ms.chests) {
+      if (chest.x === px && chest.y === py && !chest.got) {
+        chest.got = true;
+        if (chest.item) {
+          inventory[chest.item] = (inventory[chest.item] || 0) + (chest.count || 1);
+          showDialog([["SYSTEM", `${ITEMS[chest.item].name}を入手！`]], () => {});
+        } else if (chest.equip) {
+          showDialog([["SYSTEM", `${EQUIP[chest.equip].name}を発見！`, "装備しますか？"]], () => {
+            equipItem(player, chest.equip);
+            showDialog([["SYSTEM", "装備した。"]], () => {});
+          });
+        }
+        return;
+      }
+    }
+
+    // Boss
+    if (currentMap === "station" && px === 10 && py === 6 && !mapState.station.bossBeaten) {
+      startBattle({ ...ENEMIES.boss_core, hp: 220, maxHp: 220 }, true);
+      return;
+    }
+
+    // Random encounter
+    if (encounterCooldown <= 0 && map.encounters && Math.random() < map.encounterRate) {
+      const id = map.encounters[Math.floor(Math.random() * map.encounters.length)];
+      const base = { ...ENEMIES[id] };
+      const scale = 1 + stepCount * 0.008;
+      base.hp = Math.round(base.hp * scale);
+      base.maxHp = base.hp;
+      base.atk = Math.round(base.atk * scale);
+      startBattle(base, false);
+      encounterCooldown = 8;
+    }
+  }
+
+  function formatNpcLines(lines) {
+    const out = [[lines[0], lines[1] || ""]];
+    for (let i = 2; i < lines.length; i++) out.push([lines[0], lines[i]]);
+    return out;
+  }
+
+  function interact() {
+    if (mode !== "field" || moving) return;
+    const map = MAPS[currentMap];
+    let tx = px, ty = py;
+    if (facing === "up") ty--;
+    if (facing === "down") ty++;
+    if (facing === "left") tx--;
+    if (facing === "right") tx++;
+
+    for (const npc of map.npcs || []) {
+      if (npc.x !== tx || npc.y !== ty) continue;
+      if (npc.recruit && mapState[currentMap].recruited[npc.recruit]) return;
+
+      if (npc.save) { saveGame(); return; }
+      if (npc.choice) { openChoice(npc.lines, npc.choice); return; }
+
+      showDialog(formatNpcLines(npc.lines), () => {
+        if (npc.recruit && !party.find(p => p.id === npc.recruit)) {
+          const c = COMPANIONS[npc.recruit];
+          party.push({
+            ...c, level: 1, exp: 0, expNext: 20,
+            baseHp: c.hp, baseMp: c.mp, baseAtk: c.atk, baseDef: c.def, baseSpd: c.spd,
+            hp: c.hp, mp: c.mp,
+            equip: { weapon: null, armor: null, acc: null },
+            alive: true, id: c.id
+          });
+          mapState[currentMap].recruited[npc.recruit] = true;
+          showDialog([[c.name, "パーティに参加した！"]], () => {});
+        }
+      });
+      return;
+    }
+  }
+
+  function openChoice(lines, choices) {
+    mode = "menu";
+    menuOpen = true;
+    const el = document.getElementById("menu");
+    el.style.display = "flex";
+    el.innerHTML = `<div class="menu-inner"><h2>${lines[0]}</h2><p class="stat-line">${lines.slice(1).join(" ")}</p></div>`;
+    const inner = el.querySelector(".menu-inner");
+    choices.forEach(c => {
+      const b = document.createElement("button");
+      b.className = "menu-btn";
+      b.textContent = c.text;
+      b.onclick = () => {
+        flags.story = c.flag;
+        closeMenu();
+        showDialog([["SYSTEM", c.flag === "corp" ? "企業ルートを選択。" : c.flag === "free" ? "解放ルートを選択。" : c.flag === "escape" ? "脱出を選択…" : "戦闘を続行。"]], () => {
+          if (c.flag === "escape") triggerEnding("escape");
+        });
+      };
+      inner.appendChild(b);
+    });
+    inner.innerHTML += `<button class="menu-btn" id="choice-cancel">やめる</button>`;
+    document.getElementById("choice-cancel").onclick = closeMenu;
+  }
+
+  function openShop() {
+    mode = "menu";
+    menuOpen = true;
+    const el = document.getElementById("menu");
+    el.style.display = "flex";
+    let html = `<div class="menu-inner"><h2>ショップ</h2><p class="stat-line">所持金: <span>${credits} CR</span></p>`;
+    for (const [id, eq] of Object.entries(EQUIP)) {
+      html += `<button class="menu-btn shop-item" data-id="${id}">${eq.name} (${eq.price}CR)</button>`;
+    }
+    for (const [id, it] of Object.entries(ITEMS)) {
+      const price = id === "medkit" ? 40 : id === "battery" ? 35 : 80;
+      html += `<button class="menu-btn shop-item" data-item="${id}">${it.name} (${price}CR)</button>`;
+    }
+    html += `<button class="menu-btn" id="shop-close">閉じる</button></div>`;
+    el.innerHTML = html;
+    el.querySelectorAll(".shop-item").forEach(btn => {
+      btn.onclick = () => {
+        if (btn.dataset.id) {
+          const eq = EQUIP[btn.dataset.id];
+          if (credits >= eq.price) {
+            credits -= eq.price;
+            equipItem(player, btn.dataset.id);
+            showDialog([["SHOP", `${eq.name}を購入・装備！`]], () => { openShop(); });
+            closeMenu();
+          }
+        } else {
+          const id = btn.dataset.item;
+          const price = id === "medkit" ? 40 : id === "battery" ? 35 : 80;
+          if (credits >= price) {
+            credits -= price;
+            inventory[id] = (inventory[id] || 0) + 1;
+          }
+        }
+        el.querySelector(".stat-line span").textContent = credits;
+      };
+    });
+    document.getElementById("shop-close").onclick = closeMenu;
+  }
+
+  function equipItem(unit, eqId) {
+    const eq = EQUIP[eqId];
+    unit.equip[eq.slot] = eqId;
+    refreshUnitHp(unit);
+  }
+
+  function openMainMenu() {
+    if (mode !== "field" || moving) return;
+    mode = "menu";
+    menuOpen = true;
+    const el = document.getElementById("menu");
+    el.style.display = "flex";
+    const s = getStats(player);
+    el.innerHTML = `
+      <div class="menu-inner">
+        <h2>メニュー</h2>
+        <p class="stat-line">${player.name} Lv.${player.level} HP:${player.hp}/${s.maxHp} MP:${player.mp}/${s.maxMp}</p>
+        <p class="stat-line">武器:${player.equip.weapon ? EQUIP[player.equip.weapon].name : "なし"}</p>
+        <p class="stat-line">防具:${player.equip.armor ? EQUIP[player.equip.armor].name : "なし"}</p>
+        <p class="stat-line">装備:${player.equip.acc ? EQUIP[player.equip.acc].name : "なし"}</p>
+        <p class="stat-line">仲間:${party.map(p => p.name).join("、") || "なし"}</p>
+        <p class="stat-line">アイテム: ${Object.entries(inventory).filter(([,n])=>n>0).map(([k,n])=>ITEMS[k].name+"x"+n).join(" ") || "なし"}</p>
+        <button class="menu-btn" id="m-save">セーブ</button>
+        <button class="menu-btn" id="m-item">アイテム使用</button>
+        <button class="menu-btn" id="m-close">閉じる</button>
+      </div>`;
+    document.getElementById("m-save").onclick = () => { saveGame(); closeMenu(); };
+    document.getElementById("m-item").onclick = () => openItemMenu(true);
+    document.getElementById("m-close").onclick = closeMenu;
+  }
+
+  function openItemMenu(field) {
+    const el = document.getElementById("menu");
+    let html = `<div class="menu-inner"><h2>アイテム</h2>`;
+    let has = false;
+    for (const [id, n] of Object.entries(inventory)) {
+      if (n <= 0) continue;
+      has = true;
+      html += `<button class="menu-btn item-use" data-id="${id}">${ITEMS[id].name} x${n}</button>`;
+    }
+    if (!has) html += `<p class="stat-line">アイテムがありません</p>`;
+    html += `<button class="menu-btn" id="item-back">戻る</button></div>`;
+    el.innerHTML = html;
+    el.querySelectorAll(".item-use").forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.dataset.id;
+        inventory[id]--;
+        const it = ITEMS[id];
+        if (it.heal) player.hp = Math.min(getStats(player).maxHp, player.hp + it.heal);
+        if (it.mp) player.mp = Math.min(getStats(player).maxMp, player.mp + it.mp);
+        closeMenu();
+        if (field) showDialog([["SYSTEM", `${it.name}を使用。`]], () => {});
+      };
+    });
+    document.getElementById("item-back").onclick = () => field ? openMainMenu() : closeMenu();
+  }
+
+  function closeMenu() {
+    menuOpen = false;
+    document.getElementById("menu").style.display = "none";
+    if (!battle) mode = "field";
+  }
+
+  // --- Battle (animated) ---
+  const BCW = 768, BCH = 300;
+
+  function wait(ms) {
+    return new Promise(r => setTimeout(r, ms));
+  }
+
+  function setBattleBusy(on) {
+    battleBusy = on;
+    document.getElementById("battle-actions").classList.toggle("busy", on);
+  }
+
+  function unitKey(u) {
+    return u.id || u.classId || u.name;
+  }
+
+  function getUnitPalette(u) {
+    if (u.sprite && PAL[u.sprite]) return PAL[u.sprite];
+    if (u.classId && PAL.player[u.classId]) return PAL.player[u.classId];
+    return PAL.player.soldier;
+  }
+
+  function initBattleVisual() {
+    const units = getPartyUnits();
+    battle.visual = {
+      party: units.map((u, i) => ({
+        key: unitKey(u),
+        name: u.name,
+        pal: getUnitPalette(u),
+        baseX: 90,
+        baseY: 80 + i * 72,
+        x: 90,
+        y: 80 + i * 72,
+        lunge: 0,
+        flash: 0,
+        shake: 0,
+        shield: 0,
+        hp: u.hp,
+        maxHp: getStats(u).maxHp,
+        hpDisplay: u.hp,
+        active: false
+      })),
+      enemy: {
+        name: battle.enemy.name,
+        pal: PAL[battle.enemy.sprite] || PAL.boss,
+        baseX: BCW - 130,
+        baseY: BCH / 2 + 10,
+        x: BCW - 130,
+        y: BCH / 2 + 10,
+        lunge: 0,
+        flash: 0,
+        shake: 0,
+        hp: battle.enemy.hp,
+        maxHp: battle.enemy.maxHp,
+        hpDisplay: battle.enemy.hp,
+        scale: battle.isBoss ? 1.5 : 1
+      },
+      effects: [],
+      floats: [],
+      shake: 0,
+      screenFlash: 0,
+      beam: null
+    };
+    updateBattleStatusBar();
+  }
+
+  function updateBattleStatusBar() {
+    const el = document.getElementById("battle-status");
+    if (!battle) { el.innerHTML = ""; return; }
+    const alive = getPartyUnits().filter(u => u.hp > 0);
+    el.innerHTML = `
+      <span>PARTY: ${alive.map(u => `${u.name} HP${u.hp}`).join(" / ")}</span>
+      <span class="enemy-name">${battle.enemy.name} HP ${Math.max(0, battle.enemy.hp)}/${battle.enemy.maxHp}</span>
+    `;
+  }
+
+  function syncBattleHp() {
+    if (!battle?.visual) return;
+    const units = getPartyUnits();
+    battle.visual.party.forEach((vis, i) => {
+      const u = units[i];
+      if (!u) return;
+      vis.hp = u.hp;
+      vis.maxHp = getStats(u).maxHp;
+      vis.active = false;
+    });
+    battle.visual.enemy.hp = battle.enemy.hp;
+    updateBattleStatusBar();
+  }
+
+  function spawnFloat(x, y, text, color = "#ff5566") {
+    battle.visual.floats.push({ x, y, text, color, vy: -1.2, life: 50 });
+  }
+
+  function addEffect(type, opts = {}) {
+    battle.visual.effects.push({ type, t: 0, maxT: opts.maxT || 24, ...opts });
+  }
+
+  function drawPixelUnit(g, x, y, pal, scale, lungeX, flash, shield) {
+    const s = scale;
+    const lx = x + lungeX;
+    if (flash > 0) g.globalAlpha = 0.35 + Math.sin(flash * 0.8) * 0.35;
+    g.fillStyle = "rgba(0,0,0,0.35)";
+    g.beginPath();
+    g.ellipse(lx, y + 14 * s, 10 * s, 3 * s, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = pal[0];
+    g.fillRect(lx - 10 * s, y - 4 * s, 20 * s, 16 * s);
+    g.fillStyle = pal[1];
+    g.fillRect(lx - 8 * s, y - 14 * s, 16 * s, 12 * s);
+    g.fillStyle = pal[2];
+    g.fillRect(lx - 8 * s, y + 10 * s, 7 * s, 6 * s);
+    g.fillRect(lx + 1 * s, y + 10 * s, 7 * s, 6 * s);
+    if (shield > 0) {
+      g.strokeStyle = `rgba(0,240,255,${0.35 + Math.sin(shield * 0.2) * 0.25})`;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(lx, y, 22 * s, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+
+  function drawHpBar(g, x, y, w, hp, maxHp, color) {
+    g.fillStyle = "#1a2030";
+    g.fillRect(x, y, w, 8);
+    const pct = Math.max(0, hp / maxHp);
+    g.fillStyle = color;
+    g.fillRect(x, y, w * pct, 8);
+    g.fillStyle = "#8899aa";
+    g.font = "10px monospace";
+    g.fillText(`${Math.ceil(hp)}/${maxHp}`, x, y - 3);
+  }
+
+  function renderBattleCanvas() {
+    if (!battle?.visual) return;
+    if (!battleCtx) {
+      battleCanvas = document.getElementById("battle-canvas");
+      battleCtx = battleCanvas.getContext("2d");
+      battleCtx.imageSmoothingEnabled = false;
+    }
+    const g = battleCtx;
+    const v = battle.visual;
+    const shakeX = v.shake > 0 ? (Math.random() - 0.5) * v.shake : 0;
+    const shakeY = v.shake > 0 ? (Math.random() - 0.5) * v.shake * 0.6 : 0;
+
+    g.save();
+    g.translate(shakeX, shakeY);
+    g.fillStyle = "#060a14";
+    g.fillRect(0, 0, BCW, BCH);
+
+    // stars + arena grid
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = `rgba(180,220,255,${0.15 + (i % 5) * 0.08})`;
+      g.fillRect((i * 97 + animFrame) % BCW, (i * 53) % BCH, 2, 2);
+    }
+    g.strokeStyle = "rgba(0,160,220,0.12)";
+    for (let x = 0; x < BCW; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, BCH); g.stroke(); }
+    g.fillStyle = "rgba(0,80,120,0.15)";
+    g.fillRect(0, BCH - 40, BCW, 40);
+
+    if (v.screenFlash > 0) {
+      g.fillStyle = `rgba(255,80,100,${v.screenFlash * 0.08})`;
+      g.fillRect(0, 0, BCW, BCH);
+    }
+
+    // party
+    v.party.forEach(p => {
+      if (p.hp <= 0) g.globalAlpha = 0.35;
+      p.x = p.baseX + p.lunge;
+      p.y = p.baseY + Math.sin((animFrame + p.baseY) * 0.05) * 2;
+      if (p.shake > 0) p.x += (Math.random() - 0.5) * p.shake;
+      drawPixelUnit(g, p.x, p.y, p.pal, 1.1, 0, p.flash, p.shield);
+      drawHpBar(g, p.x - 36, p.y - 28, 72, p.hpDisplay, p.maxHp, p.active ? "#66ccff" : "#44aa66");
+      g.fillStyle = p.active ? "#00f0ff" : "#8ab0d0";
+      g.font = "10px monospace";
+      g.fillText(p.name, p.x - 20, p.y + 28);
+      g.globalAlpha = 1;
+    });
+
+    // enemy
+    const e = v.enemy;
+    e.x = e.baseX - e.lunge;
+    e.y = e.baseY + Math.sin(animFrame * 0.06) * 3;
+    if (e.shake > 0) e.x += (Math.random() - 0.5) * e.shake;
+    drawPixelUnit(g, e.x, e.y, e.pal, e.scale, 0, e.flash, 0);
+    drawHpBar(g, e.x - 50, e.y - 36 * e.scale, 100, e.hpDisplay, e.maxHp, "#ff4466");
+    g.fillStyle = "#ff8899";
+    g.font = "11px monospace";
+    g.fillText(e.name, e.x - 40, e.y + 34 * e.scale);
+
+    // beam
+    if (v.beam) {
+      const b = v.beam;
+      const prog = b.t / b.maxT;
+      g.strokeStyle = b.color;
+      g.lineWidth = 4 + Math.sin(b.t * 0.5) * 2;
+      g.beginPath();
+      g.moveTo(b.x1, b.y1);
+      g.lineTo(b.x1 + (b.x2 - b.x1) * prog, b.y1 + (b.y2 - b.y1) * prog);
+      g.stroke();
+      if (prog > 0.85) {
+        g.fillStyle = "rgba(100,200,255,0.5)";
+        g.beginPath();
+        g.arc(b.x2, b.y2, 8 + (1 - prog) * 20, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+
+    // effects
+    v.effects = v.effects.filter(ef => {
+      ef.t++;
+      if (ef.type === "slash") {
+        g.strokeStyle = `rgba(255,240,120,${1 - ef.t / ef.maxT})`;
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(ef.x - 20, ef.y - 20);
+        g.lineTo(ef.x + 20, ef.y + 20);
+        g.stroke();
+        g.beginPath();
+        g.moveTo(ef.x + 18, ef.y - 18);
+        g.lineTo(ef.x - 18, ef.y + 18);
+        g.stroke();
+      } else if (ef.type === "spark") {
+        for (let i = 0; i < 6; i++) {
+          const a = (ef.t * 0.4 + i) * 1.2;
+          const r = ef.t * 2;
+          g.fillStyle = ef.color || "#ffcc44";
+          g.fillRect(ef.x + Math.cos(a) * r, ef.y + Math.sin(a) * r, 3, 3);
+        }
+      } else if (ef.type === "heal") {
+        g.fillStyle = `rgba(80,255,160,${0.6 - ef.t / ef.maxT})`;
+        g.beginPath();
+        g.arc(ef.x, ef.y - ef.t, 6 + ef.t * 0.3, 0, Math.PI * 2);
+        g.fill();
+      }
+      return ef.t < ef.maxT;
+    });
+
+    // floating numbers
+    v.floats = v.floats.filter(f => {
+      f.y += f.vy;
+      f.life--;
+      g.fillStyle = f.color;
+      g.font = "bold 16px monospace";
+      g.strokeStyle = "#000";
+      g.lineWidth = 3;
+      g.strokeText(f.text, f.x, f.y);
+      g.fillText(f.text, f.x, f.y);
+      return f.life > 0;
+    });
+
+    g.restore();
+
+    // decay visuals
+    v.shake = Math.max(0, v.shake - 0.8);
+    v.screenFlash = Math.max(0, v.screenFlash - 1);
+    v.party.forEach(p => {
+      p.lunge *= 0.82;
+      p.flash = Math.max(0, p.flash - 1);
+      p.shake = Math.max(0, p.shake - 0.6);
+      p.shield = Math.max(0, p.shield - 1);
+      p.hpDisplay += (p.hp - p.hpDisplay) * 0.15;
+    });
+    e.lunge *= 0.82;
+    e.flash = Math.max(0, e.flash - 1);
+    e.shake = Math.max(0, e.shake - 0.6);
+    e.hpDisplay += (e.hp - e.hpDisplay) * 0.15;
+    if (v.beam) {
+      v.beam.t++;
+      if (v.beam.t >= v.beam.maxT) v.beam = null;
+    }
+  }
+
+  function startBattleAnimLoop() {
+    stopBattleAnimLoop();
+    const loop = () => {
+      if (mode === "battle" && battle) {
+        renderBattleCanvas();
+        battleAnimId = requestAnimationFrame(loop);
+      }
+    };
+    battleAnimId = requestAnimationFrame(loop);
+  }
+
+  function stopBattleAnimLoop() {
+    if (battleAnimId) cancelAnimationFrame(battleAnimId);
+    battleAnimId = null;
+  }
+
+  async function animPartyAttack(actor, cmd) {
+    const v = battle.visual;
+    const vis = v.party.find(p => p.key === unitKey(actor));
+    if (!vis) return;
+    vis.active = true;
+    const est = getStats(actor);
+    const enemy = battle.enemy;
+    let dmg = 0;
+
+    if (cmd === "attack") {
+      setBattleBusy(true);
+      for (let i = 0; i < 8; i++) { vis.lunge = i * 4; await wait(30); }
+      addEffect("slash", { x: v.enemy.x, y: v.enemy.y - 10, maxT: 14 });
+      dmg = calcDmg(est.atk, enemy.def);
+      await wait(120);
+      v.enemy.flash = 12;
+      v.enemy.shake = 8;
+      v.shake = 6;
+      v.screenFlash = 4;
+      enemy.hp -= dmg;
+      v.enemy.hp = enemy.hp;
+      spawnFloat(v.enemy.x, v.enemy.y - 30, `-${dmg}`, "#ff5566");
+      addEffect("spark", { x: v.enemy.x, y: v.enemy.y, color: "#ffaa44", maxT: 16 });
+      battleLog(`${actor.name}の攻撃！ ${dmg}ダメージ`, "dmg");
+      for (let i = 0; i < 6; i++) { vis.lunge = Math.max(0, 32 - i * 5); await wait(25); }
+    } else if (cmd === "magic") {
+      const cost = 10;
+      if (actor.mp < cost) { battleLog("MP不足！", "info"); setBattleBusy(false); return null; }
+      setBattleBusy(true);
+      actor.mp -= cost;
+      v.beam = { x1: vis.x + 20, y1: vis.y, x2: v.enemy.x - 20, y2: v.enemy.y, t: 0, maxT: 18, color: "#66ccff" };
+      await wait(320);
+      dmg = calcDmg(est.atk + 8, enemy.def, 1.6);
+      v.enemy.flash = 16;
+      v.enemy.shake = 10;
+      v.shake = 8;
+      v.screenFlash = 6;
+      enemy.hp -= dmg;
+      v.enemy.hp = enemy.hp;
+      spawnFloat(v.enemy.x, v.enemy.y - 40, `-${dmg}`, "#88ddff");
+      addEffect("spark", { x: v.enemy.x, y: v.enemy.y, color: "#44ccff", maxT: 22 });
+      battleLog(`${actor.name}のプラズマショット！ ${dmg}ダメージ`, "dmg");
+      await wait(200);
+    } else if (cmd === "defend") {
+      setBattleBusy(true);
+      actor._defending = true;
+      vis.shield = 40;
+      addEffect("heal", { x: vis.x, y: vis.y, maxT: 20 });
+      battleLog(`${actor.name}は防御態勢。`, "info");
+      await wait(350);
+    } else if (cmd === "item") {
+      if ((inventory.medkit || 0) <= 0) { battleLog("アイテムがない！", "info"); return null; }
+      setBattleBusy(true);
+      inventory.medkit--;
+      actor.hp = Math.min(getStats(actor).maxHp, actor.hp + 45);
+      vis.hp = actor.hp;
+      for (let i = 0; i < 5; i++) addEffect("heal", { x: vis.x + (Math.random() - 0.5) * 20, y: vis.y, maxT: 24 });
+      spawnFloat(vis.x, vis.y - 20, "+45", "#66ffaa");
+      battleLog(`${actor.name} HP+45`, "heal");
+      await wait(400);
+    }
+
+    vis.active = false;
+    syncBattleHp();
+    setBattleBusy(false);
+    return dmg;
+  }
+
+  async function animEnemyAttack() {
+    const v = battle.visual;
+    const enemy = battle.enemy;
+    const targets = getPartyUnits().filter(u => u.hp > 0);
+    if (!targets.length) return false;
+    const target = targets[Math.floor(Math.random() * targets.length)];
+    const vis = v.party.find(p => p.key === unitKey(target));
+    if (!vis) return false;
+
+    setBattleBusy(true);
+    battleLog(`${enemy.name}の攻撃！`, "info");
+    for (let i = 0; i < 10; i++) { v.enemy.lunge = i * 5; await wait(28); }
+    addEffect("slash", { x: vis.x, y: vis.y - 8, maxT: 12 });
+    await wait(100);
+    const est = getStats(target);
+    const dmg = calcDmg(enemy.atk, est.def + (target._defending ? 5 : 0));
+    target.hp -= dmg;
+    target._defending = false;
+    vis.hp = target.hp;
+    vis.flash = 14;
+    vis.shake = 10;
+    v.shake = 7;
+    v.screenFlash = 5;
+    spawnFloat(vis.x, vis.y - 24, `-${dmg}`, "#ff7788");
+    addEffect("spark", { x: vis.x, y: vis.y, color: "#ff4444", maxT: 18 });
+    battleLog(`${target.name}に ${dmg}ダメージ！`, "dmg");
+    for (let i = 0; i < 8; i++) { v.enemy.lunge = Math.max(0, 45 - i * 6); await wait(22); }
+    syncBattleHp();
+    setBattleBusy(false);
+    return target.hp > 0 || player.hp > 0;
+  }
+
+  function startBattle(enemy, isBoss) {
+    mode = "battle";
+    battle = {
+      enemy: { ...enemy, maxHp: enemy.hp },
+      isBoss,
+      turn: 0,
+      phase: "command",
+      actorIdx: 0,
+      units: getPartyUnits().map(u => ({ ...u, _hp: u.hp, _mp: u.mp })),
+      log: []
+    };
+    showOverlay("battle");
+    document.getElementById("battle").style.display = "flex";
+    document.getElementById("battle-log").innerHTML = "";
+    initBattleVisual();
+    startBattleAnimLoop();
+    battleLog(`${enemy.name} が現れた！`, "info");
+    battleIntro();
+  }
+
+  async function battleIntro() {
+    setBattleBusy(true);
+    const e = battle.visual.enemy;
+    const startX = BCW + 100;
+    e.x = startX;
+    for (let i = 0; i <= 18; i++) {
+      e.x = startX + (e.baseX - startX) * (i / 18);
+      await wait(28);
+    }
+    addEffect("spark", { x: e.x, y: e.y, color: "#ff6688", maxT: 20 });
+    vShake(5);
+    await wait(200);
+    setBattleBusy(false);
+    startPartyTurn();
+  }
+
+  function vShake(n) {
+    if (battle?.visual) battle.visual.shake = n;
+  }
+
+  function battleLog(msg, cls) {
+    const el = document.getElementById("battle-log");
+    const p = document.createElement("p");
+    if (cls) p.className = cls;
+    p.textContent = msg;
+    el.appendChild(p);
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function startPartyTurn() {
+    battle.phase = "command";
+    battle.actorIdx = 0;
+    pickActor();
+  }
+
+  function calcDmg(atk, def, mult = 1) {
+    return Math.max(1, Math.round((atk * mult - def * 0.45) * (0.85 + Math.random() * 0.3)));
+  }
+
+  function gainExp(amount) {
+    for (const u of [player, ...party]) {
+      if (u.hp <= 0 && u !== player) continue;
+      u.exp = (u.exp || 0) + amount;
+      while (u.exp >= (u.expNext || 25)) {
+        u.exp -= u.expNext;
+        u.level = (u.level || 1) + 1;
+        u.baseHp = (u.baseHp || u.hp) + 6;
+        u.baseMp = (u.baseMp || u.mp) + 2;
+        u.baseAtk = (u.baseAtk || u.atk) + 2;
+        u.baseDef = (u.baseDef || u.def) + 1;
+        refreshUnitHp(u);
+        u.hp = u.maxHp; u.mp = u.maxMp;
+        u.expNext = Math.round((u.expNext || 25) * 1.35);
+        battleLog(`${u.name} Lv.${u.level}!`, "info");
+      }
+    }
+  }
+
+  function endBattleFixed(won, enemyRef, isBoss) {
+    stopBattleAnimLoop();
+    document.getElementById("battle").style.display = "none";
+    mode = "field";
+    if (!won) { battle = null; triggerEnding("dead"); return; }
+    if (isBoss) {
+      mapState.station.bossBeaten = true;
+      battle = null;
+      triggerEnding(resolveEnding());
+      return;
+    }
+    credits += enemyRef.cr || 10;
+    gainExp(enemyRef.exp || 15);
+    battle = null;
+    showDialog([["SYSTEM", `勝利！ ${enemyRef.exp}EXP / ${enemyRef.cr}CR`]], () => {});
+  }
+
+  async function doBattleCmdFixed(actor, cmd) {
+    if (battleBusy) return;
+    const enemy = battle.enemy;
+    const isBoss = battle.isBoss;
+    const enemyRef = { ...enemy, hp: enemy.hp };
+
+    if (cmd === "magic" && actor.mp < 10) {
+      battleLog("MP不足！", "info");
+      return;
+    }
+    if (cmd === "item" && (inventory.medkit || 0) <= 0) {
+      battleLog("アイテムがない！", "info");
+      return;
+    }
+
+    await animPartyAttack(actor, cmd);
+    if (!battle) return;
+
+    enemyRef.hp = battle.enemy.hp;
+    if (battle.enemy.hp <= 0) {
+      vFlashVictory();
+      await wait(600);
+      endBattleFixed(true, enemyRef, isBoss);
+      return;
+    }
+
+    battle.actorIdx++;
+    await pickActorAsync();
+  }
+
+  async function vFlashVictory() {
+    if (!battle?.visual) return;
+    for (let i = 0; i < 6; i++) {
+      battle.visual.enemy.flash = 8;
+      battle.visual.effects.push({ type: "spark", x: battle.visual.enemy.x, y: battle.visual.enemy.y, t: 0, maxT: 20, color: "#ffff88" });
+      await wait(80);
+    }
+  }
+
+  async function enemyTurnFixed() {
+    const enemy = battle.enemy;
+    const isBoss = battle.isBoss;
+    const targets = getPartyUnits().filter(u => u.hp > 0);
+    if (!targets.length) { endBattleFixed(false, enemy, isBoss); return; }
+
+    await wait(400);
+    await animEnemyAttack();
+    if (!battle) return;
+    if (player.hp <= 0) { endBattleFixed(false, enemy, isBoss); return; }
+    await wait(350);
+    startPartyTurn();
+  }
+
+  function showBattleCommands(actor) {
+    if (battleBusy) return;
+    const actions = document.getElementById("battle-actions");
+    actions.innerHTML = `
+      <button class="menu-btn" data-cmd="attack">${actor.name}: 攻撃</button>
+      <button class="menu-btn" data-cmd="magic">${actor.name}: スキル</button>
+      <button class="menu-btn" data-cmd="item">${actor.name}: アイテム</button>
+      <button class="menu-btn" data-cmd="defend">${actor.name}: 防御</button>
+    `;
+    actions.querySelectorAll("[data-cmd]").forEach(btn => {
+      btn.onclick = () => doBattleCmdFixed(actor, btn.dataset.cmd);
+    });
+    if (battle?.visual) {
+      battle.visual.party.forEach(p => { p.active = p.key === unitKey(actor); });
+    }
+  }
+
+  async function pickActorAsync() {
+    const units = getPartyUnits().filter(u => u.hp > 0);
+    if (units.length === 0) { endBattleFixed(false, battle.enemy, battle.isBoss); return; }
+    if (battle.actorIdx >= units.length) {
+      await enemyTurnFixed();
+      return;
+    }
+    showBattleCommands(units[battle.actorIdx]);
+  }
+
+  function pickActor() {
+    pickActorAsync();
+  }
+
+  function resolveEnding() {
+    if (flags.story === "escape") return "escape";
+    if (flags.story === "corp") return "corp";
+    const hasLux = party.find(p => p.id === "lux");
+    const hasRex = party.find(p => p.id === "rex");
+    if (flags.story === "free" && hasLux && hasRex) return "true";
+    if (flags.story === "free") return "normal";
+    return "normal";
+  }
+
+  const ENDINGS = {
+    true: { title: "TRUE END — 星の再点灯", text: "LUXがコアに接続し、壊れた星間通信が復活。ステーションの生存者全員が救われた。" },
+    normal: { title: "NORMAL END — 通信解放", text: "コア・ヴォイドを撃破。通信は取り戻されたが、犠牲は少なくなかった。" },
+    corp: { title: "CORPORATE END — 企業の支配", text: "企業にコアを引き渡した。通信は復旧したが、ステーションは企業の資産となった。" },
+    escape: { title: "ESCAPE END — 脱出", text: "コアを放置して脱出ポッドで離脱。ステーションの灯は、永遠に消えた。" },
+    dead: { title: "GAME OVER", text: "信号は途絶えた。任務は失敗に終わった…" }
+  };
+
+  function triggerEnding(id) {
+    mode = "ending";
+    const e = ENDINGS[id] || ENDINGS.normal;
+    document.getElementById("end-title").textContent = e.title;
+    document.getElementById("end-text").textContent = e.text;
+    showOverlay("ending");
+    document.getElementById("ending").style.display = "flex";
+    localStorage.removeItem(SAVE_KEY);
+  }
+
+  // --- Input ---
+  document.addEventListener("keydown", e => {
+    keys[e.key] = true;
+    if (mode === "dialog" && (e.key === "z" || e.key === "Enter" || e.key === " ")) {
+      e.preventDefault(); nextDialogLine();
+    }
+    if (mode === "field" && !menuOpen && !moving) {
+      if (e.key === "ArrowUp" || e.key === "w") tryMove(0, -1);
+      if (e.key === "ArrowDown" || e.key === "s") tryMove(0, 1);
+      if (e.key === "ArrowLeft" || e.key === "a") tryMove(-1, 0);
+      if (e.key === "ArrowRight" || e.key === "d") tryMove(1, 0);
+      if (e.key === "z" || e.key === "Enter" || e.key === " ") { e.preventDefault(); interact(); }
+      if (e.key === "x" || e.key === "Escape") openMainMenu();
+    }
+  });
+  document.addEventListener("keyup", e => { keys[e.key] = false; });
+
+  // --- Title ---
+  const classPick = document.getElementById("class-pick");
+  for (const [id, c] of Object.entries(CLASSES)) {
+    const b = document.createElement("button");
+    b.textContent = c.name;
+    b.className = id === selectedClass ? "on" : "";
+    b.onclick = () => {
+      selectedClass = id;
+      classPick.querySelectorAll("button").forEach(x => x.classList.remove("on"));
+      b.classList.add("on");
+    };
+    classPick.appendChild(b);
+  }
+
+  document.getElementById("btn-new").onclick = () => startGame(false);
+  document.getElementById("btn-load").onclick = () => {
+    if (loadGame()) {
+      document.getElementById("title-screen").style.display = "none";
+      startGame(true);
+    } else {
+      alert("セーブデータがありません");
+    }
+  };
+  document.getElementById("btn-retry").onclick = () => location.reload();
+
+  showOverlay("title-screen");
+  document.getElementById("title-screen").style.display = "flex";
+
+  function loop() {
+    animFrame++;
+    if (mode === "field") renderField();
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+</script>
+</body>
+</html>
